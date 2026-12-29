@@ -1106,6 +1106,7 @@ class Store {
       this.last = thisYear();
       if (!data.years.includes(this.last)) { data.years.unshift(this.last); data.years.sort((a, b) => b - a); await this.writeFile(data); }
     }
+    this.disk.warm?.([yearDir(this.last), AUTO_DIR]);
     return { data, warning: await this.lookForCopies() };
   }
   // 兩台電腦同時編輯時，雲端硬碟會多出「…(1).json」這類副本
@@ -1239,6 +1240,7 @@ function moveStore(from, to, step, ready) {
     let list, first, count = 0;
     try {
       await from.disk.ready?.();
+      from.disk.forget?.();                                  // 清單重新查，才不會漏掉別台裝置剛放進去的檔案
       const start = await from.readFile();
       if (!start) throw new MissingFile(from.kind);
       list = (await from.disk.files()).sort((a, b) => isMain(a) - isMain(b));           // 紀錄檔最後才複製
@@ -1556,6 +1558,7 @@ const driveDisk = (place) => {
     place, lanes: 4,
     ready: () => Google.fresh(),
     forget() { seen = new Map(); making = new Map(); held = null; },
+    warm(dir) { look(dir).catch(() => {}); },             // 先查好資料夾裡有什麼，第一次存檔就不用多等
     async file(path) { const f = await find(path); return f ? driveDownload(f.id).catch((e) => { if (isMissing(e)) return null; throw e; }) : null; },
     async has(path) { return !!await find(path); },
     async read(path) {
