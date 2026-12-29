@@ -1,0 +1,2333 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<!-- 安全限制：這個頁面只能連到公開的假日日曆資料，不能把紀錄傳到其他地方 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<title>特教服務紀錄站（個人版）</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%23235fc8'/%3E%3Cg transform='translate(6 6)' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v16'/%3E%3Cpath d='m16 12 2 2 4-4'/%3E%3Cpath d='M22 6V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2h4.001A2 2 0 0 0 22 17v-1.344'/%3E%3C/g%3E%3C/svg%3E">
+<!--
+  特教服務紀錄站（個人版）
+  ・單一檔案，不需要安裝。放在網站上用網址開啟，或存在電腦裡直接開啟都可以，請用電腦版的 Chrome 或 Edge。
+  ・欄位與操作流程參考原「特教服務紀錄站」；程式重新撰寫，備份檔（JSON）可互相匯入。
+  ・要改選項、文字、匯出欄位：找「設定區」的 CONFIG。
+-->
+<style>
+/* ---- 基本 ---- */
+:root { --ink: #1b2f4b; --gray: #566a83; --blue: #235fc8; --deep: #174d9f; --line: #dbe4ef; --soft: #edf5ff; --page: #f5f8fc; --red: #a52a3a; --green: #12705d; }
+* { box-sizing: border-box; }
+html { font-size: clamp(16px, 14.4px + .18vw, 21px); }              /* 螢幕越寬，字越大 */
+body { margin: 0; font: 1rem/1.55 "Microsoft JhengHei", "微軟正黑體", "PingFang TC", "Noto Sans TC", sans-serif; color: var(--ink); background: var(--page); }
+body:has(dialog[open]) { overflow: hidden; }
+h1, h2, h3, h4, p { margin: 0; }
+h1 { font-size: 1.9rem; letter-spacing: 1px; }
+h2 { font-size: 1.4rem; outline: none; }
+h3 { font-size: 1.15rem; }
+h4 { font-size: 1rem; margin: 1.1rem 0 .5rem; }
+small { font-size: .9rem; color: var(--gray); font-weight: 400; }
+.icon { flex: none; }
+.block { display: block; margin: .4rem 0; }
+.pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.line { display: flex; align-items: center; gap: .6rem; }
+.wrapLine { flex-wrap: wrap; margin: .5rem 0; }
+.between { justify-content: space-between; flex-wrap: wrap; }
+.boot { padding: 3rem; text-align: center; font-size: 1.2rem; }
+
+button, input, select, textarea { font: inherit; color: inherit; background: #fff; border: 1px solid #cfd9e6; border-radius: .5rem; padding: .55rem .75rem; min-width: 0; }
+input, select, textarea { width: 100%; }
+input:not([type=checkbox], [type=radio]), select, .clock { height: 2.8rem; }
+input::placeholder, textarea::placeholder { color: #76869a; }
+button { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; font-weight: 600; white-space: nowrap; cursor: pointer; min-height: 2.8rem; }
+button:hover:not(:disabled), button.active { background: var(--soft); color: var(--blue); border-color: #74a3ed; }
+button:disabled { opacity: .55; cursor: default; }
+:is(button, input, select, textarea, a, summary):focus-visible { outline: 3px solid #8ab4f8; outline-offset: 1px; }
+button.primary { background: var(--blue); color: #fff; border-color: transparent; padding: .65rem 1.2rem; }
+button.primary:hover:not(:disabled) { background: #144fae; color: #fff; }
+button.danger { background: #b92b38; color: #fff; border-color: transparent; }
+button.danger:hover:not(:disabled) { background: #98202c; color: #fff; }
+button.soft { color: #2258a7; background: #f0f6ff; border-color: #c3d8f5; }
+button.plain { border-color: transparent; background: none; padding: .5rem; color: var(--gray); }
+button.link { border: 0; background: none; padding: .2rem; min-height: 0; color: #205ab5; text-decoration: underline; text-underline-offset: 3px; font-weight: 400; }
+a { color: #205ab5; text-underline-offset: 3px; display: inline-flex; align-items: center; gap: .25rem; }
+.deleteButton { min-width: 2.75rem; color: var(--red); border-color: #edd0d4; }
+.deleteButton:hover:not(:disabled) { background: #fff1f2; color: #8f1f30; border-color: #d78c96; }
+.select { position: relative; display: block; }
+.select select { appearance: none; padding-right: 2.2rem; cursor: pointer; text-overflow: ellipsis; }
+.select .icon { position: absolute; right: .7rem; top: calc(50% - .5rem); pointer-events: none; }
+input[type=checkbox], input[type=radio] { flex: none; width: 1.2rem; height: 1.2rem; margin: .18rem 0 0; padding: 0; accent-color: var(--blue); cursor: pointer; }
+
+/* ---- 頁首與標題列：左右撐滿 ---- */
+.wrap { width: 100%; padding-inline: clamp(.8rem, 1.8vw, 2.4rem); }
+header { background: #fff; border-bottom: 1px solid var(--line); }
+header .wrap { min-height: 4.3rem; padding-block: .6rem; }
+.brand { display: flex; align-items: center; gap: .7rem; }
+.brand strong { font-size: 1.25rem; letter-spacing: 1px; }
+.brand i { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: .7rem; background: var(--blue); color: #fff; }
+.place { flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+.place > * { max-width: 100%; }
+.sync { display: flex; align-items: center; gap: .4rem; color: var(--green); }
+.caution, .sync.caution { color: #8f320d; }
+.cut { max-width: 34rem; overflow: hidden; text-overflow: ellipsis; }
+.title { margin: 1rem 0; }
+.actions { flex-wrap: wrap; }
+.reload { color: #195692; border-color: #b2cbe7; }
+.banner { padding: .75rem 1rem; border-radius: .6rem; background: #fff0da; margin-top: .9rem; }
+.banner.soft { background: #fff7e6; color: #6b4a12; }
+.countHint, .repeat { display: flex; align-items: center; gap: .5rem; color: #22529a; background: #eff6ff; padding: .65rem .9rem; border-radius: .6rem; margin-bottom: .8rem; }
+.repeat { cursor: pointer; font-weight: 600; }
+.repeat input { margin: 0; }
+.refreshLine { color: #1d5f60; margin-top: .8rem; text-align: right; }
+.reloadBox { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .6rem; margin: .8rem 0; padding: .9rem; border-radius: .7rem; background: #fff3dc; color: #794009; }
+.error { color: var(--red); margin: .7rem 0; }
+.good { color: var(--green); margin: .5rem 0; overflow-wrap: anywhere; }
+.toast { position: fixed; inset: auto 1rem 1rem; z-index: 9; display: flex; align-items: center; justify-content: space-between; background: #fff; border: 1px solid #e3b6bc; border-radius: .7rem; padding: .7rem 1rem; box-shadow: 0 .4rem 1.6rem #2346662e; }
+
+nav { display: flex; gap: .8rem; overflow-x: auto; border-bottom: 1px solid #d3deeb; }
+nav button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--gray); padding: .7rem .7rem; font-size: 1.05rem; }
+nav button.on { color: var(--blue); border-bottom-color: var(--blue); }
+nav button.manage { margin-left: auto; margin-bottom: .4rem; position: sticky; right: 0; border: 1px solid #bcd3fa; border-radius: .5rem; background: #e1ecff; color: var(--deep); font-size: 1rem; padding: .5rem .8rem; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.1rem; margin: 1.2rem 0 .8rem; }
+.stats > div, .panel { background: #fff; border: 1px solid var(--line); border-radius: .9rem; box-shadow: 0 3px 8px #24416d0a; }
+.stats > div { display: flex; align-items: center; gap: 1.1rem; padding: 1.1rem 1.5rem; color: var(--gray); }
+.stats i { display: grid; place-items: center; flex: none; width: 3.2rem; height: 3.2rem; border-radius: .9rem; background: #eaf2ff; color: #2868d3; }
+.stats > div:nth-child(2) i { background: #e0f7f1; color: var(--green); }
+.stats > div:nth-child(3) i { background: #f1edff; color: #7651c8; }
+.stats b { display: block; font-size: 1.85rem; line-height: 1.25; color: var(--ink); font-variant-numeric: tabular-nums; }
+.stats b small { margin-left: .45rem; }
+
+/* ---- 清單 ---- */
+.tools { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; padding: 1.1rem 1.2rem; }
+.search { display: flex; align-items: center; gap: .4rem; border: 1px solid #cfd9e6; border-radius: .5rem; padding: 0 .4rem 0 .75rem; color: #6a7b92; width: clamp(15rem, 24vw, 30rem); }
+.search:focus-within { border-color: var(--blue); }
+.search input { border: 0; outline: 0; padding-inline: .2rem; color: var(--ink); }
+.search button { min-height: 2.2rem; padding: .3rem; }
+.export { margin-left: auto; }
+.matches { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; padding: 0 1.2rem 1rem; color: var(--gray); }
+.matches button { color: var(--blue); min-height: 2.2rem; padding: .25rem .7rem; }
+.sharedInfo, .panel > .error { margin: 0 1.2rem .9rem; color: #45617e; }
+.panel > .error { color: var(--red); }
+.scroll { overflow-x: auto; }
+.scroll table { width: 100%; min-width: 66rem; border-collapse: collapse; table-layout: fixed; }
+.scroll th { text-align: left; background: #f2f6fb; color: #435670; border-block: 1px solid var(--line); padding: .75rem .6rem; }
+.scroll td { padding: .85rem .6rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.scroll th:nth-child(1) { width: 4.2rem; text-align: center; }
+.scroll td:nth-child(1), .scroll th:nth-child(7) { text-align: center; }
+.scroll th:nth-child(2) { width: 14rem; }
+.scroll th:nth-child(3) { width: 11%; }
+.scroll th:nth-child(4) { width: 12.6rem; }
+.scroll th:nth-child(7) { width: 10.5rem; }
+.scroll td small { display: block; }
+.scroll td:nth-child(2) { font-variant-numeric: tabular-nums; }
+.timeRow { padding-bottom: .3rem; }
+.timeRow + .timeRow { padding-top: .3rem; border-top: 1px dashed var(--line); }
+.timeRow strong { color: #215ba4; }
+.drop td { background: #e6f0ff; }
+.handle { touch-action: none; cursor: grab; border-color: transparent; background: none; color: var(--gray); padding: .4rem; }
+.handle:disabled { opacity: .28; }
+.name { border: 0; background: none; padding: 0; min-height: 0; color: var(--blue); white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.name:hover:not(:disabled) { background: none; text-decoration: underline; }
+.tag { display: inline-block; padding: .22rem .55rem; margin: .12rem 0; border-radius: .4rem; background: #e9f2ff; color: #1a5db7; }
+.t1 { background: #e0f7f1; color: var(--green); }
+.t2 { background: #f1edff; color: #6c46bf; }
+.t3 { background: #fff2da; color: #8a4c11; }
+.ops { display: flex; align-items: center; justify-content: center; gap: .1rem; }
+.empty { text-align: center; padding: 2.6rem 1rem 3.2rem; color: var(--gray); }
+.empty i { display: grid; place-items: center; width: 7rem; height: 7rem; margin: 0 auto 1rem; border-radius: 50%; background: #eaf2ff; color: #5988df; }
+.empty h3 { color: var(--ink); margin-bottom: .5rem; }
+footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem; padding: .85rem 1.2rem; color: var(--gray); }
+.hint { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .5rem .7rem; margin: 1.1rem 0 2rem; color: var(--gray); }
+
+/* ---- 視窗 ---- */
+dialog { color: inherit; border: 0; border-radius: 1rem; padding: 1.5rem; width: min(94vw, 40rem); max-width: none; max-height: 94dvh; overflow: auto; }
+dialog.wide { width: min(96vw, 120rem); }
+dialog::backdrop { background: #11274870; }
+dialog > p, .cols p { margin: .7rem 0; }
+.dlgHead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+.buttons { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .6rem; margin-top: 1.1rem; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 32rem), 1fr)); gap: 0 3rem; align-items: start; }      /* 寬螢幕分成兩欄 */
+.cols h4:first-child { margin-top: .4rem; }
+.bare { border: 0; padding: 0; margin: 0; min-width: 0; }
+.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .9rem; align-items: start; }
+.field { display: block; font-weight: 600; min-width: 0; }
+.field > input, .field > .select, .field > .clock { margin-top: .35rem; font-weight: 400; }
+.clock { display: flex; align-items: center; border: 1px solid #cfd9e6; border-radius: .5rem; background: #fff; }
+.clock select { flex: 1; height: 100%; border: 0; text-align: center; font-variant-numeric: tabular-nums; background: none; padding-inline: .3rem; }
+.clock:focus-within { border-color: var(--blue); }
+.periods { grid-column: 1 / -1; border-block: 1px solid var(--line); padding: .9rem 0; }
+.periods h4, .people h4 { margin: 0; }
+.period { display: grid; grid-template-columns: 1fr 1fr 1fr 2.9rem; align-items: end; gap: .9rem; margin-top: .8rem; }
+.people { grid-column: span 3; }
+.people .line { flex-wrap: wrap; }
+.client { display: flex; align-items: center; gap: .6rem; margin-top: .5rem; }
+.client input:nth-child(2) { width: 34%; }
+.teacher { align-self: end; }
+.kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .7rem; }
+.kinds button { position: relative; flex-direction: column; gap: .3rem; white-space: normal; padding: .7rem .3rem; }
+.kinds b { position: absolute; top: .45rem; right: .55rem; min-width: 1.5rem; padding: 0 .3rem; border-radius: 1rem; background: #ddf1ec; color: #0f6152; font-size: .85rem; line-height: 1.5rem; }
+.kinds .active b { background: var(--blue); color: #fff; }
+.goal { color: var(--gray); margin-top: .6rem; }
+.chips { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
+.chips input { flex: 1; min-width: 14rem; }
+.checks { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem 1.4rem; margin-bottom: .8rem; align-items: start; }
+.checks label { display: flex; align-items: flex-start; gap: .5rem; cursor: pointer; min-width: 0; }
+.sub { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem 1.1rem; margin: .4rem 0 0 1.7rem; padding: .5rem .8rem; border-radius: .5rem; background: #f2f6fc; }
+.sub > input { flex: 1; min-width: 9rem; }
+textarea { resize: vertical; }
+.peek { border: 0; background: none; color: var(--blue); padding-inline: 0; margin-right: auto; }
+[aria-expanded=true] > .icon:last-child { transform: rotate(180deg); }
+.preview { margin-top: 1rem; padding: .2rem 1.1rem 1rem; border-radius: .7rem; background: #f2f6fc; overflow-wrap: anywhere; }
+.preview > div { margin-top: .7rem; }
+.preview b { color: var(--blue); font-weight: 600; }
+.exhead { width: 100%; justify-content: flex-start; margin-top: .9rem; color: #2258a7; background: #f0f6ff; border-color: transparent; }
+.exhead span { font-weight: 400; color: #50647d; border-left: 1px solid #bfd3ef; padding-left: .7rem; }
+.exhead em { margin-left: auto; font-style: normal; }
+.exdetail { padding: .3rem .9rem .9rem; border: 1px solid #dfe8f4; border-top: 0; border-radius: 0 0 .7rem .7rem; }
+.exrow { display: flex; align-items: center; flex-wrap: wrap; gap: .7rem; padding: .5rem 0; border-bottom: 1px solid #e5ebf2; font-variant-numeric: tabular-nums; }
+.exrow > span { flex: 1; overflow-wrap: anywhere; }
+.exrow > .deleteButton { border-color: transparent; background: none; min-height: 2.2rem; padding: .3rem; }
+.exrow + .soft { margin-top: .8rem; }
+.exnew { align-items: flex-end; }
+.exnew > input, .exnew > label { flex: 1 1 12rem; }
+.extotal { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; padding: .7rem .9rem; border-radius: .6rem; background: #edf9f5; color: #115a47; }
+.calList { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .8rem; }
+.calList span { padding: .3rem .7rem; border-radius: .4rem; background: #e7f6f0; color: #0f5949; }
+.calList .miss { background: #fff4de; color: #7d4b10; }
+summary { cursor: pointer; color: var(--blue); padding: .3rem 0; }
+details .line { flex-wrap: wrap; margin: .5rem 0; }
+h3 + .cols .repeat { margin-top: .8rem; }
+.calCustom > .soft { margin-top: .8rem; }
+.calCustom .exnew { padding-top: 1rem; }
+.yearAdd input { flex: 1; }
+.yearRow { display: flex; align-items: center; flex-wrap: wrap; gap: .7rem; padding: .8rem 0; border-bottom: 1px solid var(--line); }
+.yearRow span { flex: 1; min-width: 12rem; }
+.yearRow + small { display: block; margin-top: .8rem; }
+.destination { display: inline-flex; align-items: center; gap: .6rem; font-weight: 600; }
+.destination select { font-weight: 400; }
+.versionList { max-height: 22rem; overflow: auto; margin: .7rem 0; }
+.bin { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .7rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.bin small { display: block; }
+.conflict { border: 1px solid #cbd8e7; border-radius: .7rem; padding: .9rem; margin: .9rem 0; }
+.conflict p { margin: .5rem 0; }
+.conflict label { display: flex; align-items: center; gap: .6rem; margin: .6rem 0; cursor: pointer; }
+.conflict input { margin: 0; }
+.review { margin: .9rem 0; padding: 1rem; border-radius: .7rem; background: #fff3dc; color: #6f3a0a; }
+.review dl { max-height: 15rem; overflow: auto; margin: .6rem 0; padding: .7rem; border-radius: .5rem; background: #fff; color: var(--ink); }
+.review dl div { display: grid; grid-template-columns: minmax(6rem, 24%) 1fr; gap: .5rem; }
+.review dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.where { display: flex; align-items: center; gap: .6rem; font-weight: 600; font-size: 1.15rem; overflow-wrap: anywhere; }
+.way { display: flex; align-items: flex-start; gap: .7rem; margin-top: .6rem; padding: .75rem .9rem; border: 1px solid #cfd9e6; border-radius: .6rem; cursor: pointer; overflow-wrap: anywhere; }
+.way:has(:checked) { border-color: var(--blue); background: var(--soft); }
+.way small { display: block; }
+.way span { min-width: 0; }
+.folderName { margin-top: .5rem; margin-left: 2.8rem; width: calc(100% - 2.8rem); }
+.busyMsg { position: sticky; bottom: -1.5rem; z-index: 4; display: grid; gap: .4rem; margin-top: 1rem; padding: .8rem; border-radius: .6rem; background: var(--soft); color: var(--deep); }
+.busyMsg progress { width: 100%; height: .5rem; accent-color: var(--blue); }
+
+/* ---- 開始畫面 ---- */
+.access { min-height: 100dvh; display: grid; place-items: center; padding: 1.5rem clamp(.8rem, 4vw, 5rem); background: radial-gradient(ellipse at 18% 0%, #e2edff, transparent 62%), linear-gradient(150deg, #f6f9fd 45%, #e6f5f3); }
+.accessCard { display: grid; grid-template-columns: 1fr 1.15fr; width: 100%; max-width: 96rem; min-height: min(76vh, 44rem); border-radius: 1.5rem; overflow: hidden; background: #fff; box-shadow: 0 1.4rem 4.2rem #28467c1f; }
+.accessIntro, .accessPanel { display: flex; flex-direction: column; justify-content: center; padding: clamp(1.6rem, 4vw, 5rem); min-width: 0; }
+.accessIntro { color: #fff; background: radial-gradient(circle at 88% 100%, #ffffff14 0 9rem, transparent 9.06rem), radial-gradient(circle at 88% 100%, #ffffff0f 0 13rem, transparent 13.06rem), radial-gradient(circle at 88% 100%, #ffffff0c 0 17rem, transparent 17.06rem), linear-gradient(140deg, #163e82, #2464bd 74%, #266fb4); }
+.accessIntro i { display: grid; place-items: center; width: 4rem; height: 4rem; border-radius: 1.1rem; background: #fff; color: var(--blue); margin-bottom: 1.5rem; }
+.accessIntro h1 { font-size: clamp(1.7rem, 2.8vw, 2.8rem); }
+.accessIntro p { color: #e4efff; margin: .8rem 0 1.8rem; font-size: 1.15rem; }
+.feature { display: flex; align-items: center; gap: .7rem; margin: .45rem 0; font-size: 1.1rem; }
+.accessPanel h2 { font-size: 1.7rem; }
+.accessPanel > p { margin: .7rem 0 1.2rem; color: #455b74; }
+.accessPanel > p.error { color: var(--red); margin: 1rem 0 0; }
+.big { width: 100%; min-height: 3.6rem; font-size: 1.12rem; margin-bottom: .8rem; white-space: normal; }
+.scope { display: flex; gap: .6rem; margin-top: .6rem; color: var(--gray); }
+.scope .icon { color: var(--green); margin-top: .1rem; }
+.links { margin-top: 1.4rem; padding-top: 1.1rem; border-top: 1px solid var(--line); }
+article { display: none; }
+
+/* ---- 較窄的螢幕 ---- */
+@media (max-width: 760px) {
+  .stats { gap: .5rem; }
+  .stats > div { display: block; padding: .7rem; }
+  .stats i { width: 2.3rem; height: 2.3rem; margin-bottom: .4rem; }
+  .stats b { font-size: 1.2rem; white-space: nowrap; }
+  .stats b small { margin-left: .2rem; }
+  .grid, .kinds { grid-template-columns: 1fr 1fr; }
+  .people { grid-column: 1 / -1; }
+  .checks { grid-template-columns: 1fr; }
+  .search { width: 100%; }
+  .export { margin-left: 0; }
+  .period { grid-template-columns: 1fr 1fr; padding-top: .7rem; border-top: 1px solid var(--line); }
+  .period > .field:first-child { grid-column: 1 / -1; }
+  .period > .deleteButton { grid-column: 1 / -1; justify-self: end; }
+  dialog { padding: 1rem; }
+  .accessCard { grid-template-columns: 1fr; }
+  .feature { display: none; }
+  .accessIntro p { margin-bottom: 0; }
+}
+
+/* ---- 列印／PDF：A4 橫式、標楷體 ---- */
+@page { size: A4 landscape; margin: 12mm; }
+@media print {
+  html { font-size: 16px; }
+  body { background: #fff; color: #000; font: 12pt/1.45 "標楷體", "DFKai-SB", "BiauKai", serif; }
+  .app, dialog, .toast { display: none !important; }
+  article { display: block; }
+  article h2 { text-align: center; font-size: 18pt; }
+  article p { margin: 8pt 0; }
+  article table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  article th, article td { border: 1px solid #444; padding: 5px; font-size: 11pt; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; }
+  article thead { display: table-header-group; }
+  article tr { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<div id="root"><p class="boot">特教服務紀錄站載入中…<br>如果一直停在這個畫面，請改用電腦版的 Chrome 或 Edge 開啟這個網頁或檔案。</p></div>
+<noscript>請開啟瀏覽器的 JavaScript 功能，才能使用這個工具。</noscript>
+<!-- 畫面函式庫：Preact（MIT 授權）＋ HTM（Apache-2.0 授權） -->
+<script>!function(e,n){"object"==typeof exports&&"undefined"!=typeof module?n(exports):"function"==typeof define&&define.amd?define(["exports"],n):n(e.htmPreact={})}(this,function(e){var n,_,t,o,r,u,l,i={},c=[],f=/acit|ex(?:s|g|n|p|$)|rph|grid|ows|mnc|ntw|ine[ch]|zoo|^ord|itera/i;function s(e,n){for(var _ in n)e[_]=n[_];return e}function a(e){var n=e.parentNode;n&&n.removeChild(e)}function p(e,_,t){var o,r,u,l={};for(u in _)"key"==u?o=_[u]:"ref"==u?r=_[u]:l[u]=_[u];if(arguments.length>2&&(l.children=arguments.length>3?n.call(arguments,2):t),"function"==typeof e&&null!=e.defaultProps)for(u in e.defaultProps)void 0===l[u]&&(l[u]=e.defaultProps[u]);return h(e,l,o,r,null)}function h(e,n,o,r,u){var l={type:e,props:n,key:o,ref:r,__k:null,__:null,__b:0,__e:null,__d:void 0,__c:null,__h:null,constructor:void 0,__v:null==u?++t:u};return null!=_.vnode&&_.vnode(l),l}function d(e){return e.children}function v(e,n){this.props=e,this.context=n}function y(e,n){if(null==n)return e.__?y(e.__,e.__.__k.indexOf(e)+1):null;for(var _;n<e.__k.length;n++)if(null!=(_=e.__k[n])&&null!=_.__e)return _.__e;return"function"==typeof e.type?y(e):null}function m(e){var n,_;if(null!=(e=e.__)&&null!=e.__c){for(e.__e=e.__c.base=null,n=0;n<e.__k.length;n++)if(null!=(_=e.__k[n])&&null!=_.__e){e.__e=e.__c.base=_.__e;break}return m(e)}}function g(e){(!e.__d&&(e.__d=!0)&&o.push(e)&&!k.__r++||u!==_.debounceRendering)&&((u=_.debounceRendering)||r)(k)}function k(){for(var e;k.__r=o.length;)e=o.sort(function(e,n){return e.__v.__b-n.__v.__b}),o=[],e.some(function(e){var n,_,t,o,r,u;e.__d&&(r=(o=(n=e).__v).__e,(u=n.__P)&&(_=[],(t=s({},o)).__v=o.__v+1,D(u,o,t,n.__n,void 0!==u.ownerSVGElement,null!=o.__h?[r]:null,_,null==r?y(o):r,o.__h),w(_,o),o.__e!=r&&m(o)))})}function b(e,n,_,t,o,r,u,l,f,s){var a,p,v,m,g,k,b,H=t&&t.__k||c,E=H.length;for(_.__k=[],a=0;a<n.length;a++)if(null!=(m=_.__k[a]=null==(m=n[a])||"boolean"==typeof m?null:"string"==typeof m||"number"==typeof m||"bigint"==typeof m?h(null,m,null,null,m):Array.isArray(m)?h(d,{children:m},null,null,null):m.__b>0?h(m.type,m.props,m.key,null,m.__v):m)){if(m.__=_,m.__b=_.__b+1,null===(v=H[a])||v&&m.key==v.key&&m.type===v.type)H[a]=void 0;else for(p=0;p<E;p++){if((v=H[p])&&m.key==v.key&&m.type===v.type){H[p]=void 0;break}v=null}D(e,m,v=v||i,o,r,u,l,f,s),g=m.__e,(p=m.ref)&&v.ref!=p&&(b||(b=[]),v.ref&&b.push(v.ref,null,m),b.push(p,m.__c||g,m)),null!=g?(null==k&&(k=g),"function"==typeof m.type&&null!=m.__k&&m.__k===v.__k?m.__d=f=C(m,f,e):f=x(e,m,v,H,g,f),s||"option"!==_.type?"function"==typeof _.type&&(_.__d=f):e.value=""):f&&v.__e==f&&f.parentNode!=e&&(f=y(v))}for(_.__e=k,a=E;a--;)null!=H[a]&&("function"==typeof _.type&&null!=H[a].__e&&H[a].__e==_.__d&&(_.__d=y(t,a+1)),A(H[a],H[a]));if(b)for(a=0;a<b.length;a++)U(b[a],b[++a],b[++a])}function C(e,n,_){var t,o;for(t=0;t<e.__k.length;t++)(o=e.__k[t])&&(o.__=e,n="function"==typeof o.type?C(o,n,_):x(_,o,o,e.__k,o.__e,n));return n}function x(e,n,_,t,o,r){var u,l,i;if(void 0!==n.__d)u=n.__d,n.__d=void 0;else if(null==_||o!=r||null==o.parentNode)e:if(null==r||r.parentNode!==e)e.appendChild(o),u=null;else{for(l=r,i=0;(l=l.nextSibling)&&i<t.length;i+=2)if(l==o)break e;e.insertBefore(o,r),u=r}return void 0!==u?u:o.nextSibling}function H(e,n,_){"-"===n[0]?e.setProperty(n,_):e[n]=null==_?"":"number"!=typeof _||f.test(n)?_:_+"px"}function E(e,n,_,t,o){var r;e:if("style"===n)if("string"==typeof _)e.style.cssText=_;else{if("string"==typeof t&&(e.style.cssText=t=""),t)for(n in t)_&&n in _||H(e.style,n,"");if(_)for(n in _)t&&_[n]===t[n]||H(e.style,n,_[n])}else if("o"===n[0]&&"n"===n[1])r=n!==(n=n.replace(/Capture$/,"")),n=n.toLowerCase()in e?n.toLowerCase().slice(2):n.slice(2),e.l||(e.l={}),e.l[n+r]=_,_?t||e.addEventListener(n,r?S:P,r):e.removeEventListener(n,r?S:P,r);else if("dangerouslySetInnerHTML"!==n){if(o)n=n.replace(/xlink[H:h]/,"h").replace(/sName$/,"s");else if("href"!==n&&"list"!==n&&"form"!==n&&"tabIndex"!==n&&"download"!==n&&n in e)try{e[n]=null==_?"":_;break e}catch(e){}"function"==typeof _||(null!=_&&(!1!==_||"a"===n[0]&&"r"===n[1])?e.setAttribute(n,_):e.removeAttribute(n))}}function P(e){this.l[e.type+!1](_.event?_.event(e):e)}function S(e){this.l[e.type+!0](_.event?_.event(e):e)}function D(e,n,t,o,r,u,l,i,c){var f,a,p,h,y,m,g,k,C,x,H,E=n.type;if(void 0!==n.constructor)return null;null!=t.__h&&(c=t.__h,i=n.__e=t.__e,n.__h=null,u=[i]),(f=_.__b)&&f(n);try{e:if("function"==typeof E){if(k=n.props,C=(f=E.contextType)&&o[f.__c],x=f?C?C.props.value:f.__:o,t.__c?g=(a=n.__c=t.__c).__=a.__E:("prototype"in E&&E.prototype.render?n.__c=a=new E(k,x):(n.__c=a=new v(k,x),a.constructor=E,a.render=M),C&&C.sub(a),a.props=k,a.state||(a.state={}),a.context=x,a.__n=o,p=a.__d=!0,a.__h=[]),null==a.__s&&(a.__s=a.state),null!=E.getDerivedStateFromProps&&(a.__s==a.state&&(a.__s=s({},a.__s)),s(a.__s,E.getDerivedStateFromProps(k,a.__s))),h=a.props,y=a.state,p)null==E.getDerivedStateFromProps&&null!=a.componentWillMount&&a.componentWillMount(),null!=a.componentDidMount&&a.__h.push(a.componentDidMount);else{if(null==E.getDerivedStateFromProps&&k!==h&&null!=a.componentWillReceiveProps&&a.componentWillReceiveProps(k,x),!a.__e&&null!=a.shouldComponentUpdate&&!1===a.shouldComponentUpdate(k,a.__s,x)||n.__v===t.__v){a.props=k,a.state=a.__s,n.__v!==t.__v&&(a.__d=!1),a.__v=n,n.__e=t.__e,n.__k=t.__k,n.__k.forEach(function(e){e&&(e.__=n)}),a.__h.length&&l.push(a);break e}null!=a.componentWillUpdate&&a.componentWillUpdate(k,a.__s,x),null!=a.componentDidUpdate&&a.__h.push(function(){a.componentDidUpdate(h,y,m)})}a.context=x,a.props=k,a.state=a.__s,(f=_.__r)&&f(n),a.__d=!1,a.__v=n,a.__P=e,f=a.render(a.props,a.state,a.context),a.state=a.__s,null!=a.getChildContext&&(o=s(s({},o),a.getChildContext())),p||null==a.getSnapshotBeforeUpdate||(m=a.getSnapshotBeforeUpdate(h,y)),H=null!=f&&f.type===d&&null==f.key?f.props.children:f,b(e,Array.isArray(H)?H:[H],n,t,o,r,u,l,i,c),a.base=n.__e,n.__h=null,a.__h.length&&l.push(a),g&&(a.__E=a.__=null),a.__e=!1}else null==u&&n.__v===t.__v?(n.__k=t.__k,n.__e=t.__e):n.__e=T(t.__e,n,t,o,r,u,l,c);(f=_.diffed)&&f(n)}catch(e){n.__v=null,(c||null!=u)&&(n.__e=i,n.__h=!!c,u[u.indexOf(i)]=null),_.__e(e,n,t)}}function w(e,n){_.__c&&_.__c(n,e),e.some(function(n){try{e=n.__h,n.__h=[],e.some(function(e){e.call(n)})}catch(e){_.__e(e,n.__v)}})}function T(e,_,t,o,r,u,l,c){var f,s,p,h=t.props,d=_.props,v=_.type,m=0;if("svg"===v&&(r=!0),null!=u)for(;m<u.length;m++)if((f=u[m])&&(f===e||(v?f.localName==v:3==f.nodeType))){e=f,u[m]=null;break}if(null==e){if(null===v)return document.createTextNode(d);e=r?document.createElementNS("http://www.w3.org/2000/svg",v):document.createElement(v,d.is&&d),u=null,c=!1}if(null===v)h===d||c&&e.data===d||(e.data=d);else{if(u=u&&n.call(e.childNodes),s=(h=t.props||i).dangerouslySetInnerHTML,p=d.dangerouslySetInnerHTML,!c){if(null!=u)for(h={},m=0;m<e.attributes.length;m++)h[e.attributes[m].name]=e.attributes[m].value;(p||s)&&(p&&(s&&p.__html==s.__html||p.__html===e.innerHTML)||(e.innerHTML=p&&p.__html||""))}if(function(e,n,_,t,o){var r;for(r in _)"children"===r||"key"===r||r in n||E(e,r,null,_[r],t);for(r in n)o&&"function"!=typeof n[r]||"children"===r||"key"===r||"value"===r||"checked"===r||_[r]===n[r]||E(e,r,n[r],_[r],t)}(e,d,h,r,c),p)_.__k=[];else if(m=_.props.children,b(e,Array.isArray(m)?m:[m],_,t,o,r&&"foreignObject"!==v,u,l,u?u[0]:t.__k&&y(t,0),c),null!=u)for(m=u.length;m--;)null!=u[m]&&a(u[m]);c||("value"in d&&void 0!==(m=d.value)&&(m!==e.value||"progress"===v&&!m)&&E(e,"value",m,h.value,!1),"checked"in d&&void 0!==(m=d.checked)&&m!==e.checked&&E(e,"checked",m,h.checked,!1))}return e}function U(e,n,t){try{"function"==typeof e?e(n):e.current=n}catch(e){_.__e(e,t)}}function A(e,n,t){var o,r;if(_.unmount&&_.unmount(e),(o=e.ref)&&(o.current&&o.current!==e.__e||U(o,null,n)),null!=(o=e.__c)){if(o.componentWillUnmount)try{o.componentWillUnmount()}catch(e){_.__e(e,n)}o.base=o.__P=null}if(o=e.__k)for(r=0;r<o.length;r++)o[r]&&A(o[r],n,"function"!=typeof e.type);t||null==e.__e||a(e.__e),e.__e=e.__d=void 0}function M(e,n,_){return this.constructor(e,_)}n=c.slice,_={__e:function(e,n){for(var _,t,o;n=n.__;)if((_=n.__c)&&!_.__)try{if((t=_.constructor)&&null!=t.getDerivedStateFromError&&(_.setState(t.getDerivedStateFromError(e)),o=_.__d),null!=_.componentDidCatch&&(_.componentDidCatch(e),o=_.__d),o)return _.__E=_}catch(n){e=n}throw e}},t=0,v.prototype.setState=function(e,n){var _;_=null!=this.__s&&this.__s!==this.state?this.__s:this.__s=s({},this.state),"function"==typeof e&&(e=e(s({},_),this.props)),e&&s(_,e),null!=e&&this.__v&&(n&&this.__h.push(n),g(this))},v.prototype.forceUpdate=function(e){this.__v&&(this.__e=!0,e&&this.__h.push(e),g(this))},v.prototype.render=d,o=[],r="function"==typeof Promise?Promise.prototype.then.bind(Promise.resolve()):setTimeout,k.__r=0,l=0;var F,L,N,W=0,R=[],I=_.__b,O=_.__r,V=_.diffed,q=_.__c,B=_.unmount;function $(e,n){_.__h&&_.__h(L,e,W||n),W=0;var t=L.__H||(L.__H={__:[],__h:[]});return e>=t.__.length&&t.__.push({}),t.__[e]}function j(e){return W=1,G(ee,e)}function G(e,n,_){var t=$(F++,2);return t.t=e,t.__c||(t.__=[_?_(n):ee(void 0,n),function(e){var n=t.t(t.__[0],e);t.__[0]!==n&&(t.__=[n,t.__[1]],t.__c.setState({}))}],t.__c=L),t.__}function z(e,n){var t=$(F++,4);!_.__s&&Z(t.__H,n)&&(t.__=e,t.__H=n,L.__h.push(t))}function J(e,n){var _=$(F++,7);return Z(_.__H,n)&&(_.__=e(),_.__H=n,_.__h=e),_.__}function K(){R.forEach(function(e){if(e.__P)try{e.__H.__h.forEach(X),e.__H.__h.forEach(Y),e.__H.__h=[]}catch(n){e.__H.__h=[],_.__e(n,e.__v)}}),R=[]}_.__b=function(e){L=null,I&&I(e)},_.__r=function(e){O&&O(e),F=0;var n=(L=e.__c).__H;n&&(n.__h.forEach(X),n.__h.forEach(Y),n.__h=[])},_.diffed=function(e){V&&V(e);var n=e.__c;n&&n.__H&&n.__H.__h.length&&(1!==R.push(n)&&N===_.requestAnimationFrame||((N=_.requestAnimationFrame)||function(e){var n,_=function(){clearTimeout(t),Q&&cancelAnimationFrame(n),setTimeout(e)},t=setTimeout(_,100);Q&&(n=requestAnimationFrame(_))})(K)),L=void 0},_.__c=function(e,n){n.some(function(e){try{e.__h.forEach(X),e.__h=e.__h.filter(function(e){return!e.__||Y(e)})}catch(t){n.some(function(e){e.__h&&(e.__h=[])}),n=[],_.__e(t,e.__v)}}),q&&q(e,n)},_.unmount=function(e){B&&B(e);var n=e.__c;if(n&&n.__H)try{n.__H.__.forEach(X)}catch(e){_.__e(e,n.__v)}};var Q="function"==typeof requestAnimationFrame;function X(e){var n=L;"function"==typeof e.__c&&e.__c(),L=n}function Y(e){var n=L;e.__c=e.__(),L=n}function Z(e,n){return!e||e.length!==n.length||n.some(function(n,_){return n!==e[_]})}function ee(e,n){return"function"==typeof n?n(e):n}var ne=function(e,n,_,t){var o;n[0]=0;for(var r=1;r<n.length;r++){var u=n[r++],l=n[r]?(n[0]|=u?1:2,_[n[r++]]):n[++r];3===u?t[0]=l:4===u?t[1]=Object.assign(t[1]||{},l):5===u?(t[1]=t[1]||{})[n[++r]]=l:6===u?t[1][n[++r]]+=l+"":u?(o=e.apply(l,ne(e,l,_,["",null])),t.push(o),l[0]?n[0]|=2:(n[r-2]=0,n[r]=o)):t.push(l)}return t},_e=new Map,te=function(e){var n=_e.get(this);return n||(n=new Map,_e.set(this,n)),(n=ne(this,n.get(e)||(n.set(e,n=function(e){for(var n,_,t=1,o="",r="",u=[0],l=function(e){1===t&&(e||(o=o.replace(/^\s*\n\s*|\s*\n\s*$/g,"")))?u.push(0,e,o):3===t&&(e||o)?(u.push(3,e,o),t=2):2===t&&"..."===o&&e?u.push(4,e,0):2===t&&o&&!e?u.push(5,0,!0,o):t>=5&&((o||!e&&5===t)&&(u.push(t,0,o,_),t=6),e&&(u.push(t,e,0,_),t=6)),o=""},i=0;i<e.length;i++){i&&(1===t&&l(),l(i));for(var c=0;c<e[i].length;c++)n=e[i][c],1===t?"<"===n?(l(),u=[u],t=3):o+=n:4===t?"--"===o&&">"===n?(t=1,o=""):o=n+o[0]:r?n===r?r="":o+=n:'"'===n||"'"===n?r=n:">"===n?(l(),t=1):t&&("="===n?(t=5,_=o,o=""):"/"===n&&(t<5||">"===e[i][c+1])?(l(),3===t&&(u=u[0]),t=u,(u=u[0]).push(2,0,t),t=0):" "===n||"\t"===n||"\n"===n||"\r"===n?(l(),t=2):o+=n),3===t&&"!--"===o&&(t=4,u=u[0])}return l(),u}(e)),n),arguments,[])).length>1?n:n[0]}.bind(p);e.h=p,e.html=te,e.render=function(e,t,o){var r,u,l;_.__&&_.__(e,t),u=(r="function"==typeof o)?null:o&&o.__k||t.__k,l=[],D(t,e=(!r&&o||t).__k=p(d,null,[e]),u||i,i,void 0!==t.ownerSVGElement,!r&&o?[o]:u?null:t.firstChild?n.call(t.childNodes):null,l,!r&&o?o:u?u.__e:t.firstChild,r),w(l,e)},e.Component=v,e.createContext=function(e,n){var _={__c:n="__cC"+l++,__:e,Consumer:function(e,n){return e.children(n)},Provider:function(e){var _,t;return this.getChildContext||(_=[],(t={})[n]=this,this.getChildContext=function(){return t},this.shouldComponentUpdate=function(e){this.props.value!==e.value&&_.some(g)},this.sub=function(e){_.push(e);var n=e.componentWillUnmount;e.componentWillUnmount=function(){_.splice(_.indexOf(e),1),n&&n.call(e)}}),e.children}};return _.Provider.__=_.Consumer.contextType=_},e.useState=j,e.useReducer=G,e.useEffect=function(e,n){var t=$(F++,3);!_.__s&&Z(t.__H,n)&&(t.__=e,t.__H=n,L.__H.__h.push(t))},e.useLayoutEffect=z,e.useRef=function(e){return W=5,J(function(){return{current:e}},[])},e.useImperativeHandle=function(e,n,_){W=6,z(function(){"function"==typeof e?e(n()):e&&(e.current=n())},null==_?_:_.concat(e))},e.useMemo=J,e.useCallback=function(e,n){return W=8,J(function(){return e},n)},e.useContext=function(e){var n=L.context[e.__c],_=$(F++,9);return _.c=e,n?(null==_.__&&(_.__=!0,n.sub(L)),n.props.value):e.__},e.useDebugValue=function(e,n){_.useDebugValue&&_.useDebugValue(n?n(e):e)},e.useErrorBoundary=function(e){var n=$(F++,10),_=j();return n.__=e,L.componentDidCatch||(L.componentDidCatch=function(e){n.__&&n.__(e),_[1](e)}),[_[0],function(){_[1](void 0)}]}});
+</script>
+<script>
+(() => {
+'use strict';
+/* ==========================================================================
+   設定區：要改選項、文字、匯出欄位，先看這裡
+   ========================================================================== */
+const CONFIG = {
+  siteName: '特教服務紀錄站',
+  edition: '個人版 1.2',
+  slogan: '記下每次服務的歷程。',
+  pageTitle: '間接服務紀錄',
+  reportTitle: '資源班間接服務紀錄',      // 列印／PDF 的大標題
+  sheetName: '間接服務紀錄',              // Excel 工作表名稱
+
+  // 四大服務項目。改「作法」文字時，舊紀錄會保留原來的文字，並標示（舊版原文）。
+  kinds: [
+    {
+      name: '合作教學與課程調整', icon: 'bookOpen',
+      goal: '針對勾選內容提供服務以提升學生學習參與及學習適應。',
+      scenes: ['一般課程', '校外教學', '體表會'],
+      sceneHint: '自填課程名稱或其他情境',
+      methods: [
+        '與普通班教師討論教學活動的設計',
+        '討論課程調整策略',
+        '於固定課程中入班進行協同教學',
+        '於特定活動中進行協同教學',
+        '促進學習策略類化至普通班情境',
+      ],
+    },
+    {
+      name: '支持服務', icon: 'handHeart',
+      goal: '針對勾選內容提供服務以提升學生團體適應、校園生活與人際需求。',
+      scenes: ['下課', '午間', '早自習', '打掃', '大型活動與集會'],
+      sceneHint: '其他情境（自行填寫）',
+      methods: [
+        '教育輔具使用指導',
+        '學習輔具指導',
+        '輔具校園移行訓練指導',
+        '入班進行學生常規指導',
+        '協助生活指導',
+        '學生助理員訓練或支援人力指導',
+        '入普通班級宣導',
+        '執行專業團隊建議',
+        '促進資源班課程類化至普通班情境',
+        '與社工、專輔老師聯繫，協助處理學生事務',
+      ],
+    },
+    {
+      name: '正向行為支持與輔導', icon: 'heartHandshake',
+      goal: '針對勾選內容提供服務以預防學生嚴重情緒行為。',
+      scenes: ['入班觀察', '個別晤談', '與導師討論'],
+      sceneHint: '其他情境（自行填寫）',
+      methods: [
+        '入班觀察紀錄學生情緒行為問題之頻率、次數及強度',
+        '與普通班教師共同討論預防及介入策略',
+        '討論行為契約及檢核',
+        '到場支援、協助處理學生緊急突發狀況',
+        '情緒行為後果處理及後續輔導',
+      ],
+    },
+    {
+      name: '親職諮詢', icon: 'messages',
+      goal: '針對勾選內容提供服務以協助建立學校和家庭共識與一致性策略。',
+      scenes: ['電話', '面談', '通訊軟體', '定期會議'],
+      sceneHint: '其他情境（自行填寫）',
+      methods: [
+        '說明學生的特質與行為功能',
+        '提供家庭可實施之有效教養策略',
+        '透過定期會議或討論，建立目標共識與一致性策略',
+        '陪同就醫',
+        '提供就醫所需資訊',
+      ],
+    },
+  ],
+  // 新增紀錄時，預設停在哪一個服務項目（0 起算）
+  defaultKind: 1,
+
+  // 勾選後會多出小選項的作法
+  partsMethod: { kind: 0, text: '討論課程調整策略', parts: ['內容', '歷程', '環境', '評量'] },
+  courseMethod: {
+    kind: 1, text: '促進資源班課程類化至普通班情境',
+    withCourse: (name) => '促進資源班課程（' + name.replace(/課程$/, '') + '課程）類化至普通班情境',
+  },
+  // 兩項都勾時，合併成一句
+  pairMethod: { kind: 3, a: '陪同就醫', b: '提供就醫所需資訊', both: '陪同就醫與提供就醫所需資訊' },
+
+  // Excel 欄位名稱與欄寬（順序要和 excelRow() 一致）
+  excelColumns: [
+    ['學年度', 10], ['學期', 9], ['日期／週期', 26], ['時間', 18], ['總分鐘', 10], ['班級', 13], ['個案姓名／代碼', 17],
+    ['服務項目', 25], ['情境', 20], ['具體作法', 40], ['服務歷程與評估', 52], ['服務教師', 16], ['服務次數', 13], ['起訖日期', 32],
+  ],
+  // 列印／PDF 欄位名稱與寬度（%）
+  printColumns: [
+    ['學年／學期', 9], ['日期／時間', 14], ['班級／個案', 11], ['服務項目', 12], ['情境與具體作法', 20], ['服務歷程與評估', 25], ['服務教師', 9],
+  ],
+
+  trashDays: 30,          // 回收桶保留天數
+  dailyBackups: 30,       // 「修改前備份」保留幾份
+  noteMax: 3000,          // 服務歷程字數上限
+};
+
+// 早期版本的作法名稱 → 現在的名稱（匯入舊備份時自動換成新的說法）
+const OLD_METHODS = [
+  { '共同設計教學活動': '與普通班教師討論教學活動的設計', '固定課程協同教學': '於固定課程中入班進行協同教學', '特定活動協同教學': '於特定活動中進行協同教學', '學習策略類化': '促進學習策略類化至普通班情境' },
+  { '教育輔具指導': '教育輔具使用指導', '校園移行訓練': '輔具校園移行訓練指導', '班級常規指導': '入班進行學生常規指導', '生活指導': '協助生活指導', '助理員或支援人力指導': '學生助理員訓練或支援人力指導', '入班宣導': '入普通班級宣導', '資源班課程類化': '促進資源班課程類化至普通班情境', '聯繫社工或專輔教師': '與社工、專輔老師聯繫，協助處理學生事務' },
+  { '入班觀察頻率、次數與強度': '入班觀察紀錄學生情緒行為問題之頻率、次數及強度', '討論預防與介入策略': '與普通班教師共同討論預防及介入策略', '行為契約及檢核': '討論行為契約及檢核', '突發事件現場支援': '到場支援、協助處理學生緊急突發狀況', '後果處理及後續輔導': '情緒行為後果處理及後續輔導' },
+  { '說明學生特質與行為功能': '說明學生的特質與行為功能', '提供家庭教養策略': '提供家庭可實施之有效教養策略', '定期討論目標與一致策略': '透過定期會議或討論，建立目標共識與一致性策略' },
+];
+const OLD_PARTS = { '調整課程內容': '內容', '調整學習歷程': '歷程', '調整學習環境': '環境', '調整評量方式': '評量' };
+
+// 平日放假日（國定假日與補假）。資料來源：行政院人事行政總處「政府行政機關辦公日曆表」（政府資料開放授權）
+const HOLIDAYS = {
+  2017: { '2017-01-02': '補假', '2017-01-27': '農曆除夕', '2017-01-30': '春節', '2017-01-31': '補假', '2017-02-01': '補假', '2017-02-27': '調整放假', '2017-02-28': '和平紀念日', '2017-04-03': '補假', '2017-04-04': '兒童節及民族掃墓節', '2017-05-29': '調整放假', '2017-05-30': '端午節', '2017-10-04': '中秋節', '2017-10-09': '調整放假', '2017-10-10': '國慶日' },
+  2018: { '2018-01-01': '開國紀念日', '2018-02-15': '農曆除夕', '2018-02-16': '春節', '2018-02-19': '補假', '2018-02-20': '補假', '2018-02-28': '和平紀念日', '2018-04-04': '兒童節', '2018-04-05': '民族掃墓節', '2018-04-06': '調整放假', '2018-06-18': '端午節', '2018-09-24': '中秋節', '2018-10-10': '國慶日', '2018-12-31': '調整放假' },
+  2019: { '2019-01-01': '開國紀念日', '2019-02-04': '農曆除夕', '2019-02-05': '春節', '2019-02-06': '春節', '2019-02-07': '春節', '2019-02-08': '調整放假', '2019-02-28': '和平紀念日', '2019-03-01': '調整放假', '2019-04-04': '兒童節', '2019-04-05': '民族掃墓節', '2019-06-07': '端午節', '2019-09-13': '中秋節', '2019-10-10': '國慶日', '2019-10-11': '調整放假' },
+  2020: { '2020-01-01': '開國紀念日', '2020-01-23': '調整放假', '2020-01-24': '農曆除夕', '2020-01-27': '春節', '2020-01-28': '補假', '2020-01-29': '補假', '2020-02-28': '和平紀念日', '2020-04-02': '補假', '2020-04-03': '放假', '2020-06-25': '端午節', '2020-06-26': '調整放假', '2020-10-01': '中秋節', '2020-10-02': '調整放假', '2020-10-09': '補假' },
+  2021: { '2021-01-01': '開國紀念日', '2021-02-10': '調整放假', '2021-02-11': '農曆除夕', '2021-02-12': '春節', '2021-02-15': '補假', '2021-02-16': '補假', '2021-03-01': '補假', '2021-04-02': '補假', '2021-04-05': '補假', '2021-06-14': '端午節', '2021-09-20': '調整放假', '2021-09-21': '中秋節', '2021-10-11': '補假', '2021-12-31': '補假' },
+  2022: { '2022-01-31': '農曆除夕', '2022-02-01': '春節', '2022-02-02': '春節', '2022-02-03': '春節', '2022-02-04': '調整放假', '2022-02-28': '和平紀念日', '2022-04-04': '兒童節', '2022-04-05': '民族掃墓節', '2022-06-03': '端午節', '2022-09-09': '補假', '2022-10-10': '國慶日' },
+  2023: { '2023-01-02': '補假', '2023-01-20': '小年夜', '2023-01-23': '春節', '2023-01-24': '春節', '2023-01-25': '補假', '2023-01-26': '補假', '2023-01-27': '調整放假', '2023-02-27': '調整放假', '2023-02-28': '和平紀念日', '2023-04-03': '調整放假', '2023-04-04': '兒童節', '2023-04-05': '民族掃墓節', '2023-06-22': '端午節', '2023-06-23': '調整放假', '2023-09-29': '中秋節', '2023-10-09': '調整放假', '2023-10-10': '國慶日' },
+  2024: { '2024-01-01': '開國紀念日', '2024-02-08': '小年夜', '2024-02-09': '農曆除夕', '2024-02-12': '春節', '2024-02-13': '補假', '2024-02-14': '補假', '2024-02-28': '和平紀念日', '2024-04-04': '兒童節及民族掃墓節', '2024-04-05': '補假', '2024-06-10': '端午節', '2024-09-17': '中秋節', '2024-10-10': '國慶日' },
+  2025: { '2025-01-01': '開國紀念日', '2025-01-27': '小年夜', '2025-01-28': '農曆除夕', '2025-01-29': '春節', '2025-01-30': '春節', '2025-01-31': '春節', '2025-02-28': '和平紀念日', '2025-04-03': '補假', '2025-04-04': '兒童節及民族掃墓節', '2025-05-30': '補假', '2025-09-29': '補假', '2025-10-06': '中秋節', '2025-10-10': '國慶日', '2025-10-24': '補假', '2025-12-25': '行憲紀念日' },
+  2026: { '2026-01-01': '開國紀念日', '2026-02-16': '農曆除夕', '2026-02-17': '春節', '2026-02-18': '春節', '2026-02-19': '春節', '2026-02-20': '補假', '2026-02-27': '補假', '2026-04-03': '補假', '2026-04-06': '補假', '2026-05-01': '勞動節', '2026-06-19': '端午節', '2026-09-25': '中秋節', '2026-09-28': '孔子誕辰紀念日/教師節', '2026-10-09': '補假', '2026-10-26': '補假', '2026-12-25': '行憲紀念日' },
+  2027: { '2027-01-01': '開國紀念日', '2027-02-04': '小年夜', '2027-02-05': '農曆除夕', '2027-02-08': '春節', '2027-02-09': '補假', '2027-02-10': '補假', '2027-03-01': '補假', '2027-04-05': '清明節', '2027-04-06': '補假', '2027-04-30': '補假', '2027-06-09': '端午節', '2027-09-15': '中秋節', '2027-09-28': '孔子誕辰紀念日/教師節', '2027-10-11': '補假', '2027-10-25': '臺灣光復暨金門古寧頭大捷紀念日', '2027-12-24': '補假', '2027-12-31': '補假' },
+};
+
+// 圖示：Lucide（ISC 授權）
+const ICONS = {
+  bookCheck: "<path d='M12 5v16'/><path d='m16 12 2 2 4-4'/><path d='M22 6V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2h4.001A2 2 0 0 0 22 17v-1.344'/>",
+  bookOpen: "<path d='M12 5v16'/><path d='M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z'/>",
+  handHeart: "<path d='M11 14h2a2 2 0 0 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16'/><path d='m14.45 13.39 5.05-4.694C20.196 8 21 6.85 21 5.75a2.75 2.75 0 0 0-4.797-1.837.276.276 0 0 1-.406 0A2.75 2.75 0 0 0 11 5.75c0 1.2.802 2.248 1.5 2.946L16 11.95'/><path d='m2 15 6 6'/><path d='m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a1 1 0 0 0-2.75-2.91'/>",
+  heartHandshake: "<path d='M19.414 14.414C21 12.828 22 11.5 22 9.5a5.5 5.5 0 0 0-9.591-3.676.6.6 0 0 1-.818.001A5.5 5.5 0 0 0 2 9.5c0 2.3 1.5 4 3 5.5l5.535 5.362a2 2 0 0 0 2.879.052 2.12 2.12 0 0 0-.004-3 2.124 2.124 0 1 0 3-3 2.124 2.124 0 0 0 3.004 0 2 2 0 0 0 0-2.828l-1.881-1.882a2.41 2.41 0 0 0-3.409 0l-1.71 1.71a2 2 0 0 1-2.828 0 2 2 0 0 1 0-2.828l2.823-2.762'/>",
+  messages: "<path d='M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z'/><path d='M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1'/>",
+  calendar: "<path d='M8 2v3'/><path d='M16 2v3'/><rect x='3' y='3' width='18' height='18' rx='2'/><path d='M3 9h18'/><path d='M8 13h.01'/><path d='M12 13h.01'/><path d='M16 13h.01'/><path d='M8 17h.01'/><path d='M12 17h.01'/><path d='M16 17h.01'/>",
+  clipboardCheck: "<rect width='8' height='4' x='8' y='2' rx='1' ry='1'/><path d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2'/><path d='m9 14 2 2 4-4'/>",
+  clipboardList: "<rect width='8' height='4' x='8' y='2' rx='1' ry='1'/><path d='M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2'/><path d='M12 11h4'/><path d='M12 16h4'/><path d='M8 11h.01'/><path d='M8 16h.01'/>",
+  shield: "<path d='M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z'/><path d='m9 12 2 2 4-4'/>",
+  folder: "<path d='M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'/>",
+  folderCheck: "<path d='M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'/><path d='m9 13 2 2 4-4'/>",
+  monitor: "<rect width='20' height='14' x='2' y='3' rx='2'/><line x1='8' x2='16' y1='21' y2='21'/><line x1='12' x2='12' y1='17' y2='21'/>",
+  archive: "<rect width='20' height='5' x='2' y='3' rx='1'/><path d='M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8'/><path d='M10 12h4'/>",
+  plus: "<path d='M5 12h14'/><path d='M12 5v14'/>",
+  sliders: "<path d='M14 17H5'/><path d='M19 7h-9'/><circle cx='17' cy='17' r='3'/><circle cx='7' cy='7' r='3'/>",
+  users: "<path d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/><path d='M16 3.128a4 4 0 0 1 0 7.744'/><path d='M22 21v-2a4 4 0 0 0-3-3.87'/><circle cx='9' cy='7' r='4'/>",
+  clock: "<circle cx='12' cy='12' r='10'/><path d='M12 6v6h4'/>",
+  repeat: "<path d='m2 9 3-3 3 3'/><path d='M13 18H7a2 2 0 0 1-2-2V6'/><path d='m22 15-3 3-3-3'/><path d='M11 6h6a2 2 0 0 1 2 2v10'/>",
+  search: "<path d='m21 21-4.34-4.34'/><circle cx='11' cy='11' r='8'/>",
+  x: "<path d='M18 6 6 18'/><path d='m6 6 12 12'/>",
+  download: "<path d='M12 15V3'/><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/><path d='m7 10 5 5 5-5'/>",
+  pen: "<path d='M13 21h8'/><path d='M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z'/>",
+  copy: "<rect width='14' height='14' x='8' y='8' rx='2' ry='2'/><path d='M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2'/>",
+  trash: "<path d='M10 11v6'/><path d='M14 11v6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6'/><path d='M3 6h18'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/>",
+  grip: "<circle cx='9' cy='12' r='1'/><circle cx='9' cy='5' r='1'/><circle cx='9' cy='19' r='1'/><circle cx='15' cy='12' r='1'/><circle cx='15' cy='5' r='1'/><circle cx='15' cy='19' r='1'/>",
+  down: "<path d='m6 9 6 6 6-6'/>",
+  lock: "<rect width='18' height='11' x='3' y='11' rx='2' ry='2'/><path d='M7 11V7a5 5 0 0 1 10 0v4'/>",
+  reload: "<path d='M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8'/><path d='M3 3v5h5'/>",
+  sheet: "<path d='M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z'/><path d='M14 2v5a1 1 0 0 0 1 1h5'/><path d='M8 13h2'/><path d='M14 13h2'/><path d='M8 17h2'/><path d='M14 17h2'/>",
+  printer: "<path d='M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2'/><path d='M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6'/><rect x='6' y='14' width='12' height='8' rx='1'/>",
+  check: "<path d='M20 6 9 17l-5-5'/>",
+  upload: "<path d='M12 3v12'/><path d='m17 8-5-5-5 5'/><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/>",
+  external: "<path d='M15 3h6v6'/><path d='M10 14 21 3'/><path d='M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'/>",
+};
+
+/* ==========================================================================
+   日期、統計、檢查：不碰畫面的計算
+   ========================================================================== */
+const DAY = 864e5;
+const TAIPEI = 8 * 36e5;
+const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+const EVERYDAY = 8;                          // 「每天（週一至週五）」的代號
+const WORKDAYS = [1, 2, 3, 4, 5];
+const PICK_DAYS = [EVERYDAY, ...WORKDAYS];
+
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const dayOf = (iso) => new Date(iso + 'T00:00:00Z');
+const isoOf = (date) => date.toISOString().slice(0, 10);
+const isISO = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(+dayOf(s)) && isoOf(dayOf(s)) === s;
+const weekdayOf = (iso) => dayOf(iso).getUTCDay();
+const nowTaipei = () => new Date(Date.now() + TAIPEI).toISOString();       // 2026-12-29T10:30:00.000Z（已換算成臺灣時間）
+const today = () => nowTaipei().slice(0, 10);
+const stamp = () => nowTaipei().slice(0, 19).replace('T', '_').replaceAll(':', '');
+const showTime = (ms) => new Date(ms).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false });
+const slash = (iso) => iso.replaceAll('-', '/');
+
+// 學年度：8 月到隔年 7 月；第 1 學期為 8 月～1 月，第 2 學期為 2 月～7 月
+const schoolYearOf = (iso) => +iso.slice(0, 4) - 1911 - (+iso.slice(5, 7) < 8 ? 1 : 0);
+const semesterOf = (iso) => { const m = +iso.slice(5, 7); return m >= 8 || m === 1 ? '1' : '2'; };
+const thisYear = () => schoolYearOf(today());
+const calendarYears = (year) => [year + 1911, year + 1912];
+// 把日期換到另一個學年度的同月同日
+function moveToYear(iso, year) {
+  const next = String(year + 1911 + (+iso.slice(5, 7) < 8 ? 1 : 0)) + iso.slice(4);
+  return isISO(next) ? next : next.slice(0, 8) + '28';
+}
+
+const minuteOf = (hhmm) => +hhmm.slice(0, 2) * 60 + +hhmm.slice(3);
+const lengthOf = (slot) => (slot.end ? minuteOf(slot.end) - minuteOf(slot.start) : 0);
+const showSlot = (slot) => slot.start + (slot.end ? '~' + slot.end : '');
+const slotDays = (slot) => (slot.weekday === EVERYDAY ? WORKDAYS : [slot.weekday]);
+const showDay = (slot) => (slot.weekday === EVERYDAY ? '每天（週一至週五）' : '每週' + WEEK[slot.weekday]);
+
+// 一筆紀錄的服務時段（單次紀錄也轉成同樣格式，方便切換成定時服務）
+function slotsOf(row) {
+  if (row.slots) return row.slots;
+  const w = isISO(row.date) ? weekdayOf(row.date) : 1;
+  return [{ weekday: row.weekday ?? (WORKDAYS.includes(w) ? w : 1), start: row.start, end: row.end }];
+}
+const peopleOf = (row) => row.people || [{ name: row.name, cls: row.cls }];
+const peopleIn = (row, person) => peopleOf(row).filter((p) => !person || p.name === person);
+const peopleText = (row, person, key) => peopleIn(row, person).map((p) => p[key] || '—').join('\n');
+const rangeText = (row) => (row.repeat ? row.date + ' ~ ' + row.until : '');
+
+/* ---- 服務內容 ---- */
+function servicesOf(row) {
+  const list = row.services || [{ kind: row.kind, items: row.items, extra: row.extra, scene: row.scene }];
+  return list.map((service) => {
+    const { kind } = service;
+    const parts = [...(service.parts || [])];
+    const items = [];
+    for (let text of service.items) {
+      if (kind === CONFIG.partsMethod.kind && OLD_PARTS[text]) { parts.push(OLD_PARTS[text]); text = CONFIG.partsMethod.text; }
+      text = OLD_METHODS[kind]?.[text] ?? text;
+      if (!items.includes(text)) items.push(text);
+    }
+    return { ...service, items, parts: CONFIG.partsMethod.parts.filter((p) => parts.includes(p)) };
+  });
+}
+// 一類服務 → 具體作法的文字（一項一句）
+function methodTexts(service) {
+  const { partsMethod, courseMethod, pairMethod } = CONFIG;
+  const { kind, items } = service;
+  const pair = kind === pairMethod.kind && items.includes(pairMethod.a) && items.includes(pairMethod.b);
+  const out = [];
+  for (const text of items) {
+    if (kind === partsMethod.kind && text === partsMethod.text && service.parts?.length) out.push(text + '（' + service.parts.join('、') + '）');
+    else if (kind === courseMethod.kind && text === courseMethod.text && service.course?.trim()) out.push(courseMethod.withCourse(service.course.trim()));
+    else if (pair && text === pairMethod.a) out.push(pairMethod.both);
+    else if (pair && text === pairMethod.b) continue;
+    else out.push(text);
+  }
+  if (service.extra) out.push(service.extra);
+  return out.filter(Boolean);
+}
+const isFilled = (service) => methodTexts(service).some((t) => t.trim());
+const filledServices = (row) => servicesOf(row).filter(isFilled);
+const hasKind = (row, kind) => filledServices(row).some((s) => s.kind === kind);
+const kindName = (kind) => CONFIG.kinds[kind].name;
+const kindsText = (row) => filledServices(row).map((s) => kindName(s.kind)).join('\n');
+const scenesText = (row) => filledServices(row).map((s) => s.scene || '—').join('\n');
+const methodsText = (row) => filledServices(row).map((s, i, all) => (all.length > 1 ? kindName(s.kind) + '｜' : '') + methodTexts(s).join('、')).join('\n');
+const printServices = (row) => filledServices(row).map((s, i, all) => [all.length > 1 ? kindName(s.kind) : '', s.scene, methodTexts(s).join('、')].filter(Boolean).join('｜')).join('\n');
+// 存檔前整理：只留有填的類別，第一類另外放在外層（和舊備份格式相容）
+function packServices(row) {
+  const services = filledServices(row).map((s) => {
+    const out = { kind: s.kind, items: s.items, extra: s.extra, scene: s.scene };
+    if (s.kind === CONFIG.partsMethod.kind && s.items.includes(CONFIG.partsMethod.text) && s.parts.length) out.parts = s.parts;
+    if (s.kind === CONFIG.courseMethod.kind && s.items.includes(CONFIG.courseMethod.text) && s.course?.trim()) out.course = s.course;
+    return out;
+  });
+  const { kind, items, extra, scene } = services[0];
+  return { ...row, kind, items, extra, scene, services };
+}
+
+/* ---- 排除日期與次數統計 ---- */
+const yearSetting = (ctx, year) => ctx.settings?.[year] ?? { auto: true, custom: {} };
+
+// 這筆定時服務期間內，被排除的服務日 → 原因
+function excludedDays(row, ctx) {
+  const { auto, custom } = yearSetting(ctx, row.year);
+  const days = {};
+  const slots = slotsOf(row);
+  const add = (list, type) => {
+    for (const [iso, name] of Object.entries(list || {})) {
+      if (iso < row.date || iso > row.until) continue;
+      if (!slots.some((s) => slotDays(s).includes(weekdayOf(iso)))) continue;
+      (days[iso] ??= []).push({ type, name });
+    }
+  };
+  if (auto) for (const y of calendarYears(row.year)) add(ctx.calendars?.[y], '國定假日');
+  add(custom, '學年度設定');
+  add(row.exclusions, '本筆');
+  return days;
+}
+// 逐日計算：raw＝原訂次數、count＝扣除排除日後的次數、minutes＝總分鐘
+function tally(row, semester = '', ctx = {}) {
+  if (!row.repeat) {
+    const hit = !semester || row.sem === semester ? 1 : 0;
+    return { raw: hit, count: hit, minutes: hit * lengthOf(row), days: {} };
+  }
+  const saved = ctx.memo?.get(row)?.[semester];
+  if (saved) return saved;
+  const out = { raw: 0, count: 0, minutes: 0, days: {} };
+  if (isISO(row.date) && isISO(row.until) && row.until >= row.date) {
+    out.days = excludedDays(row, ctx);
+    const slots = slotsOf(row);
+    for (let t = +dayOf(row.date), end = +dayOf(row.until); t <= end; t += DAY) {
+      const iso = isoOf(new Date(t));
+      if (semester && semesterOf(iso) !== semester) continue;
+      const w = new Date(t).getUTCDay();
+      for (const slot of slots) {
+        if (!slotDays(slot).includes(w)) continue;
+        out.raw++;
+        if (out.days[iso]) continue;
+        out.count++;
+        out.minutes += lengthOf(slot);
+      }
+    }
+  }
+  ctx.memo?.set(row, { ...ctx.memo.get(row), [semester]: out });
+  return out;
+}
+const semesterText = (row, semester) => semester || (row.repeat && tally(row, '1').raw && tally(row, '2').raw ? '1、2' : tally(row, '1').raw ? '1' : '2');
+const exclusionText = (row) => Object.keys(row.exclusions || {}).sort().map((d) => d + ' ' + row.exclusions[d]).join('\n');
+
+// 服務時段有沒有問題；沒問題回傳空字串
+function slotProblem(row) {
+  const slots = slotsOf(row);
+  for (const [i, slot] of slots.entries()) {
+    const head = '時段 ' + (i + 1) + '：';
+    if (!slot.start || !slot.end) return head + '請填寫開始與結束時間。';
+    if (lengthOf(slot) <= 0) return head + '結束時間須晚於開始時間。';
+    if (!tally({ ...row, slots: [slot], exclusions: undefined }).raw) return head + '起訖期間內沒有符合的日期。';
+    const clash = slots.slice(0, i).some((s) => slotDays(s).some((d) => slotDays(slot).includes(d)) && s.start < slot.end && slot.start < s.end);
+    if (clash) return head + '與前面的時段重疊，請調整星期或時間。';
+  }
+  return '';
+}
+
+/* ---- 匯出 ---- */
+function excelRow(row, person, semester, ctx) {
+  const t = tally(row, semester, ctx);
+  return [
+    row.year,
+    semesterText(row, semester),
+    row.repeat ? slotsOf(row).map(showDay).join('\n') : row.date,
+    row.repeat ? slotsOf(row).map(showSlot).join('\n') : showSlot(row),
+    t.minutes || (row.repeat ? 0 : ''),
+    peopleText(row, person, 'cls'),
+    peopleText(row, person, 'name'),
+    kindsText(row),
+    scenesText(row),
+    methodsText(row),
+    row.note,
+    row.teacher,
+    t.count,
+    rangeText(row),
+  ];
+}
+function printRow(row, person, semester, ctx) {
+  const t = tally(row, semester, ctx);
+  const when = row.repeat
+    ? [...slotsOf(row).map((s) => showDay(s) + ' ' + showSlot(s)), rangeText(row), '共 ' + t.count + ' 次・' + t.minutes + ' 分鐘']
+    : [row.date, showSlot(row)];
+  return [
+    row.year + '／' + semesterText(row, semester),
+    when.join('\n'),
+    peopleIn(row, person).map((p) => [p.cls, p.name].filter(Boolean).join(' ')).join('\n'),
+    kindsText(row),
+    printServices(row),
+    row.note,
+    row.teacher,
+  ];
+}
+
+/* ---- 排序與搜尋 ---- */
+const zhOrder = new Intl.Collator('zh-TW', { numeric: true });
+const byClass = (a, b) => zhOrder.compare(a.cls || '', b.cls || '') || zhOrder.compare(a.name, b.name);
+function sortRows(rows, mode, person) {
+  if (mode === 'manual') return rows;
+  const lead = (row) => [...peopleIn(row, person)].sort(byClass)[0];
+  return [...rows].sort((a, b) => (mode === 'class' ? byClass(lead(a), lead(b)) : (mode === 'desc' ? -1 : 1) * (a.date + a.start).localeCompare(b.date + b.start)));
+}
+const matchPerson = (row, query, person) => peopleOf(row).some((p) => (person ? p.name === person : p.name.toLowerCase().includes(query.trim().toLowerCase())));
+function moveRow(rows, fromId, toId) {
+  const from = rows.findIndex((r) => r.id === fromId);
+  const to = rows.findIndex((r) => r.id === toId);
+  if (from < 0 || to < 0 || from === to) return null;
+  const next = [...rows];
+  const [row] = next.splice(from, 1);
+  next.splice(to, 0, row);
+  return next;
+}
+
+/* ---- 資料檢查：讀檔、匯入、存檔前都會先過這一關 ---- */
+const calendarOk = (days, year) => isObj(days) && Object.keys(days).length >= 5 && Object.keys(days).length <= 60
+  && Object.entries(days).every(([d, name]) => isISO(d) && +d.slice(0, 4) === +year && typeof name === 'string' && name.length <= 300);
+const dropExpired = (db) => ({ ...db, trash: db.trash.filter((t) => t.at > Date.now() - CONFIG.trashDays * DAY) });
+
+function checkDb(db) {
+  const need = (ok) => { if (!ok) throw new Error('備份內容不完整或格式錯誤。'); };
+  const str = (v) => typeof v === 'string';
+  const time = (v) => str(v) && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+  const yearOk = (y) => Number.isInteger(y) && y > 0 && y < 1000;
+  const kindOk = (k) => Number.isInteger(k) && !!CONFIG.kinds[k];
+  const dayMap = (map, ok = () => true) => isObj(map) && Object.entries(map).every(([d, t]) => isISO(d) && ok(d) && str(t) && t.length <= 300);
+  const ids = new Set();
+  const useId = (id) => { need(str(id) && id && !ids.has(id)); ids.add(id); };
+
+  const checkRow = (row, year) => {
+    need(isObj(row));
+    useId(row.id);
+    need(row.year === year && isISO(row.date) && schoolYearOf(row.date) === year && row.sem === semesterOf(row.date));
+    need(time(row.start) && (row.end === '' || (time(row.end) && lengthOf(row) > 0)));
+    need(row.repeat === undefined || typeof row.repeat === 'boolean');
+    need(row.exclusions === undefined || (dayMap(row.exclusions) && Object.keys(row.exclusions).length <= 366));
+    if (row.repeat) {
+      need(isISO(row.until) && schoolYearOf(row.until) === year && row.end && Array.isArray(slotsOf(row)) && slotsOf(row).length);
+      need(slotsOf(row).every((s) => [0, 6, ...PICK_DAYS].includes(s.weekday) && time(s.start) && time(s.end)) && !slotProblem(row));
+    } else need(!row.slots);
+    need(kindOk(row.kind) && Array.isArray(row.items) && row.items.every(str) && [row.scene, row.teacher, row.note, row.extra].every(str));
+    if (row.services !== undefined) {
+      need(Array.isArray(row.services) && row.services.length && new Set(row.services.map((s) => s.kind)).size === row.services.length);
+      for (const s of row.services) {
+        need(kindOk(s.kind) && Array.isArray(s.items) && s.items.every(str) && str(s.extra) && str(s.scene));
+        need((s.course === undefined || str(s.course)) && (s.parts === undefined || (Array.isArray(s.parts) && s.parts.every(str))));
+        need(s.extra.trim() || s.items.some((t) => t.trim()));
+      }
+    }
+    need(methodsText(row));
+    const people = peopleOf(row);
+    need(Array.isArray(people) && people.length && people.every((p) => str(p.name) && p.name.trim() && str(p.cls)));
+    need(new Set(people.map((p) => p.name)).size === people.length);
+  };
+
+  need(isObj(db) && Array.isArray(db.years) && db.years.length && db.years.every(yearOk) && new Set(db.years).size === db.years.length);
+  need(Array.isArray(db.rows) && Array.isArray(db.trash));
+  if (db.settings !== undefined) {
+    need(isObj(db.settings));
+    for (const [y, s] of Object.entries(db.settings)) need(yearOk(+y) && isObj(s) && typeof s.auto === 'boolean' && dayMap(s.custom, (d) => schoolYearOf(d) === +y));
+  }
+  if (db.calendars !== undefined) {
+    need(isObj(db.calendars));
+    for (const [y, days] of Object.entries(db.calendars)) need(/^\d{4}$/.test(y) && calendarOk(days, y));
+  }
+  for (const row of db.rows) { need(isObj(row) && db.years.includes(row.year)); checkRow(row, row.year); }
+  for (const t of db.trash) {
+    need(isObj(t));
+    useId(t.id);
+    need(yearOk(t.year) && Number.isSafeInteger(t.at) && t.at > 0 && t.at <= Date.now() + 6e5 && typeof t.group === 'boolean' && Number.isInteger(t.index));
+    need(Array.isArray(t.rows) && (t.group || t.rows.length === 1));
+    t.rows.forEach((row) => checkRow(row, t.year));
+  }
+  return dropExpired(db);
+}
+
+/* ---- 備份、還原、合併 ---- */
+const FORMAT = 'resource-service-v1';        // 和原「特教服務紀錄站」的備份檔互通
+
+// 只取一個學年度的資料
+function onlyYear(db, year) {
+  const out = { years: [year], rows: db.rows.filter((r) => r.year === year), trash: db.trash.filter((t) => t.year === year) };
+  if (db.settings?.[year]) out.settings = { [year]: db.settings[year] };
+  const cal = calendarYears(year).filter((y) => db.calendars?.[y]);
+  if (cal.length) out.calendars = Object.fromEntries(cal.map((y) => [y, db.calendars[y]]));
+  return out;
+}
+const backupJson = (data, scope) => JSON.stringify({ format: FORMAT, scope, saved: new Date().toISOString(), data });
+
+// 用備份取代：備份只有一個學年度時，只換那個學年度，其他保留
+function restoreDb(db, src, single) {
+  const data = checkDb(src);
+  if (!single) return checkDb({ ...data, settings: { ...db.settings, ...data.settings }, calendars: { ...db.calendars, ...data.calendars } });
+  const [year] = data.years;
+  if (data.years.length !== 1 || data.trash.some((t) => t.year !== year)) throw new Error('備份混入其他學年度，已取消。');
+  const keepRows = db.rows.filter((r) => r.year !== year);
+  const keepTrash = db.trash.filter((t) => t.year !== year);
+  const used = new Set([...keepRows, ...keepTrash, ...keepTrash.flatMap((t) => t.rows)].map((x) => x.id));
+  const fresh = (x) => (used.has(x.id) ? { ...x, id: crypto.randomUUID() } : x);
+  // 還原的紀錄依序放回該學年度原本的位置，多出來的接在最後，「全部學年度」的手動順序才不會亂
+  const incoming = data.rows.map(fresh);
+  const placed = db.rows.flatMap((r) => (r.year !== year ? [r] : incoming.length ? [incoming.shift()] : []));
+  const settings = { ...db.settings };
+  if (data.settings?.[year]) settings[year] = data.settings[year];
+  return checkDb({
+    ...db,
+    settings,
+    calendars: { ...db.calendars, ...data.calendars },
+    years: [...new Set([...db.years, year])].sort((a, b) => b - a),
+    rows: [...placed, ...incoming],
+    trash: [...data.trash.map((t) => ({ ...fresh(t), rows: t.rows.map(fresh) })), ...keepTrash],
+  });
+}
+
+// 內容指紋：內容完全相同就視為重複
+const fingerprint = (row) => JSON.stringify([
+  exclusionText(row), row.year, row.date, row.start, row.end,
+  row.repeat ? [row.until, slotsOf(row).map((s) => [s.weekday, s.start, s.end])] : null,
+  peopleOf(row).map((p) => [p.name, p.cls]), row.teacher, row.note,
+  filledServices(row).sort((a, b) => a.kind - b.kind).map((s) => [s.kind, s.scene, [...s.items].sort(), s.parts, s.course || '', s.extra]),
+]);
+function compareImport(db, src) {
+  const mine = new Map(db.rows.map((r) => [r.id, r]));
+  const binned = new Map(db.trash.flatMap((t) => t.rows.map((r) => [r.id, r])));
+  const binIds = new Set(db.trash.map((t) => t.id));
+  const seen = new Set(db.rows.map(fingerprint));
+  const out = { fresh: [], conflicts: [], skipped: 0 };
+  for (const row of src.rows) {
+    const mark = fingerprint(row);
+    if (seen.has(mark)) { out.skipped++; continue; }
+    seen.add(mark);
+    if (mine.has(row.id) || binned.has(row.id) || binIds.has(row.id)) out.conflicts.push({ row, old: mine.get(row.id) || binned.get(row.id), inBin: !mine.has(row.id) });
+    else out.fresh.push(row);
+  }
+  return out;
+}
+// decisions[i]：both 兩份都留、skip 略過、replace 用匯入的覆蓋
+function applyImport(db, src, { fresh, conflicts }, decisions) {
+  const added = [...fresh, ...conflicts.filter((c, i) => decisions[i] === 'both').map((c) => ({ ...c.row, id: crypto.randomUUID() }))];
+  const swap = new Map(conflicts.filter((c, i) => !c.inBin && decisions[i] === 'replace').map((c) => [c.row.id, c.row]));
+  const newYears = [...new Set([...added, ...swap.values()].map((r) => r.year))].filter((y) => !db.years.includes(y));
+  const settings = { ...db.settings };
+  const calendars = { ...db.calendars };
+  for (const year of newYears) {
+    if (src.settings?.[year] && !settings[year]) settings[year] = src.settings[year];
+    for (const y of calendarYears(year)) if (src.calendars?.[y] && !calendars[y]) calendars[y] = src.calendars[y];
+  }
+  return {
+    added: added.length,
+    replaced: swap.size,
+    db: { ...db, settings, calendars, years: [...db.years, ...newYears].sort((a, b) => b - a), rows: [...db.rows.map((r) => swap.get(r.id) ?? r), ...added] },
+  };
+}
+
+/* ---- 單機加密備份（原站另一個版本的格式）：輸入密碼後解開 ---- */
+const LOCKED = 'sped-local-aesgcm-v1';
+async function unlock(box, password) {
+  const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const text = new TextEncoder();
+  try {
+    const base = await crypto.subtle.importKey('raw', text.encode(password), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', iterations: 600000, salt: bytes(box.salt) }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes(box.iv), additionalData: text.encode(LOCKED) }, key, bytes(box.body));
+    return JSON.parse(new TextDecoder().decode(plain));
+  } catch { throw new Error('密碼不正確或檔案受損，請核對後再試。'); }
+}
+
+/* ---- 假日日曆 ---- */
+function decodeText(buffer) {
+  const b = new Uint8Array(buffer);
+  const guess = b[0] === 0xff && b[1] === 0xfe ? ['utf-16le'] : b[0] === 0xfe && b[1] === 0xff ? ['utf-16be'] : ['utf-8', 'big5'];
+  for (const name of guess) { try { return new TextDecoder(name, { fatal: true }).decode(b); } catch { /* 換下一種編碼 */ } }
+  throw new Error('無法辨識檔案編碼，請重新下載官方 CSV。');
+}
+function parseCsv(text) {
+  const src = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  const comma = src.split('\n', 1)[0].includes('\t') ? '\t' : ',';
+  const rows = [];
+  let row = [], cell = '', quoted = false;
+  for (let i = 0; i <= src.length; i++) {
+    const c = i < src.length ? src[i] : '\n';
+    if (quoted) {
+      if (i === src.length) throw new Error('CSV 內容不完整。');
+      if (c !== '"') cell += c;
+      else if (src[i + 1] === '"') { cell += '"'; i++; }
+      else quoted = false;
+    } else if (c === '"' && !cell.trim()) { quoted = true; cell = ''; }
+    else if (c === comma || c === '\n') {
+      row.push(cell.trim()); cell = '';
+      if (c === '\n') { if (row.some(Boolean)) rows.push(row); row = []; }
+    } else cell += c;
+  }
+  if (rows.length < 2) throw new Error('CSV 內容不完整。');
+  if (rows.length > 20000) throw new Error('列數過多，請選單一年度日曆表。');
+  return rows;
+}
+// 官方日曆表 CSV → { year, days: { 日期: 節日名稱 } }（只留平日放假日）
+function readCalendarCsv(text) {
+  const [head, ...rows] = parseCsv(text);
+  const names = head.map((h) => h.normalize('NFKC').toLowerCase().replace(/\(.*?\)|[\s_-]/g, ''));
+  const find = (...list) => names.findIndex((n) => list.includes(n));
+  const cDate = find('西元日期', '公元日期', '日期', 'date', '民國日期');
+  const cOff = find('是否放假', '放假與否', '是否為假日', '是否假日', 'isholiday', 'holiday');
+  const cName = find('節日', '節日名稱', 'name', 'holidayname');
+  const cNote = find('備註', '說明', 'description', 'remarks', 'remark');
+  if (cDate < 0 || cOff < 0) throw new Error('找不到日期或放假欄位，請選一般版 CSV，勿選 Google 行事曆專用版。');
+  const seen = new Set(), days = {};
+  let year = 0;
+  for (const r of rows) {
+    const raw = (r[cDate] || '').normalize('NFKC').replace(/^民國/, '').replace(/[年月.-]/g, '/').replace(/日$/, '').replace(/\s/g, '');
+    const m = raw.match(/^(\d{2,4})\/(\d{1,2})\/(\d{1,2})$/) || raw.match(/^(\d{2,4})(\d{2})(\d{2})$/);
+    if (!m) throw new Error('日期格式錯誤，請使用官方全年日曆表。');
+    const y = +m[1] + (m[1].length < 4 ? 1911 : 0);
+    const iso = y + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
+    if (!isISO(iso)) throw new Error('日曆含無效日期。');
+    year ||= y;
+    if (y !== year) throw new Error('請選擇單一年度的日曆表。');
+    if (seen.has(iso)) throw new Error('日期重複（' + iso + '），請核對日曆。');
+    seen.add(iso);
+    const mark = (r[cOff] || '').normalize('NFKC').toLowerCase();
+    if (['0', '否', '上班', '上班日', '工作日', 'false', 'n', 'no'].includes(mark)) continue;
+    if (!['2', '是', '放假', '假日', '放假日', 'true', 'y', 'yes'].includes(mark)) throw new Error('無法辨識 ' + iso + ' 的放假標記。');
+    if ([0, 6].includes(weekdayOf(iso))) continue;
+    days[iso] = (r[cName] || r[cNote] || '國定假日或補假').replace(/\s+/g, ' ').trim().slice(0, 80);
+  }
+  if (seen.size !== (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / DAY) throw new Error('日期不完整，請選擇全年 365 或 366 天的日曆表。');
+  const n = Object.keys(days).length;
+  if (n < 5 || n > 40) throw new Error('平日放假天數異常，請核對日曆來源。');
+  return { year, days };
+}
+// 內建資料沒有的年度：到公開的臺灣日曆資料下載（只下載，不會送出任何紀錄）
+async function fetchCalendar(year) {
+  const res = await fetch('https://raw.githubusercontent.com/ruyut/TaiwanCalendar/master/data/' + year + '.json', { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(6000) });
+  if (!res.ok) throw new Error('尚無資料');
+  const list = await res.json();
+  if (!Array.isArray(list)) throw new Error('格式不符');
+  const csv = ['西元日期,是否放假,備註', ...list.map((d) => [d.date, d.isHoliday === true ? '2' : d.isHoliday === false ? '0' : '?', '"' + String(d.description || '').replaceAll('"', '""') + '"'].join(','))];
+  const got = readCalendarCsv(csv.join('\n'));
+  if (got.year !== year) throw new Error('年度不符');
+  return got.days;
+}
+
+/* ==========================================================================
+   存檔：資料夾（建議選雲端硬碟裡的）或這台電腦的瀏覽器
+   ========================================================================== */
+const DB_FILE = '特教服務紀錄資料庫.json';
+const AUTO_DIR = '自動備份', MANUAL_DIR = '手動備份', EXPORT_DIR = '匯出檔案';
+const yearDir = (year) => year + '學年度';
+const isYearDir = (name) => /^\d{1,3}學年度$/.test(name);
+const isDbFile = (name) => name.startsWith(DB_FILE.replace('.json', '')) && name.endsWith('.json');      // 包含雲端硬碟留下的「…(1).json」副本
+
+class NewerVersion extends Error { constructor() { super('存放位置裡的紀錄已有新版本。請重新載入最新資料，再核對修改內容。'); } }
+class MissingFile extends Error { constructor() { super('找不到紀錄檔「' + DB_FILE + '」。請確認雲端硬碟程式已開啟、資料夾沒有被移動或刪除。如果已經換過存放位置，請重新選擇資料夾。'); } }
+
+// 把瀏覽器的錯誤代號換成看得懂的說明
+function friendly(e) {
+  const known = {
+    NotAllowedError: '瀏覽器沒有這個資料夾的編輯權限。請再按一次，詢問時選「允許」。',
+    SecurityError: '瀏覽器擋下了資料夾存取，請再按一次。',
+    NotFoundError: '找不到資料夾。請確認 Google 雲端硬碟程式已開啟、資料夾沒有被移動或刪除。如果已經換過存放位置，請重新選擇資料夾。',
+    NotReadableError: '檔案暫時無法讀取，可能還在同步或被其他程式使用，請稍後再試。',
+    NoModificationAllowedError: '檔案正被其他程式使用，請稍後再試。',
+    InvalidStateError: '檔案剛被其他程式更動，請稍後再試。',
+    AbortError: '寫入中斷，請再試一次。',
+    QuotaExceededError: '儲存空間不足，請先清出空間再儲存。',
+  };
+  const text = known[e?.name] || e?.message || '';
+  return /[\u4e00-\u9fff]/.test(text) ? text : '發生未知的錯誤，請稍後再試。（' + (e?.name || '') + ' ' + text + '）';
+}
+
+/* ---- 瀏覽器內建資料庫（IndexedDB）---- */
+const Local = {
+  open() {
+    this.ready ??= new Promise((resolve, reject) => {
+      const req = indexedDB.open('sped-services-personal', 1);
+      req.onupgradeneeded = () => { req.result.createObjectStore('files'); req.result.createObjectStore('meta'); };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+      req.onblocked = () => reject(new Error('瀏覽器資料庫被其他分頁占用，請關閉其他分頁再試。'));
+    });
+    return this.ready;
+  },
+  async run(store, mode, work) {
+    const db = await this.open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(store, mode);
+      const req = work(tx.objectStore(store));
+      tx.oncomplete = () => resolve(req?.result);
+      tx.onerror = tx.onabort = () => reject(tx.error);
+    });
+  },
+  get(store, key) { return this.run(store, 'readonly', (s) => s.get(key)); },
+  put(store, key, value) { return this.run(store, 'readwrite', (s) => s.put(value, key)); },
+  del(store, key) { return this.run(store, 'readwrite', (s) => s.delete(key)); },
+  keys(store) { return this.run(store, 'readonly', (s) => s.getAllKeys()); },
+  clear(store) { return this.run(store, 'readwrite', (s) => s.clear()); },
+};
+const getMeta = (key) => Local.get('meta', key).catch(() => undefined);
+const setMeta = (key, value) => Local.put('meta', key, value).catch(() => {});
+const delMeta = (key) => Local.del('meta', key).catch(() => {});
+
+/* ---- 三種存放位置，介面相同：read / write / list / remove；搬移時另外用 file / files / tidy ---- */
+const browserDisk = {
+  async file(path) { const f = await Local.get('files', path.join('/')); return f ? new Blob([f.data]) : null; },
+  async files() { return (await Local.keys('files')).map((k) => k.split('/')); },
+  async tidy() { return false; },
+  async read(path) { const f = await Local.get('files', path.join('/')); return f ? { text: f.data, at: f.at } : null; },
+  async write(path, data) { await Local.put('files', path.join('/'), { data, at: Date.now() }); },
+  async list(dir) {
+    const head = dir.join('/') + '/';
+    const names = (await Local.keys('files')).filter((k) => k.startsWith(head) && !k.slice(head.length).includes('/'));
+    return Promise.all(names.map(async (k) => { const f = await Local.get('files', k); return { name: k.slice(head.length), at: f.at, blob: new Blob([f.data]) }; }));
+  },
+  async remove(path) { await Local.del('files', path.join('/')); },
+};
+const memoryDisk = () => {
+  const files = new Map();
+  return {
+    async read(path) { return files.get(path.join('/')) || null; },
+    async write(path, data) { files.set(path.join('/'), { text: data, at: Date.now() }); },
+    async list(dir) { const head = dir.join('/') + '/'; return [...files].filter(([k]) => k.startsWith(head)).map(([k, f]) => ({ name: k.slice(head.length), at: f.at, blob: new Blob([f.text]) })); },
+    async remove(path) { files.delete(path.join('/')); },
+  };
+};
+const isMissing = (e) => e?.name === 'NotFoundError';
+const folderDisk = (root) => {
+  const open = async (dir, create) => { let d = root; for (const name of dir) d = await d.getDirectoryHandle(name, { create }); return d; };
+  const file = async (path) => {               // 找不到檔案時回傳 null
+    try { return await (await (await open(path.slice(0, -1), false)).getFileHandle(path.at(-1))).getFile(); } catch (e) { if (isMissing(e)) return null; throw e; }
+  };
+  return {
+    root, file,
+    async ready() {
+      const want = { mode: 'readwrite' };
+      if (await root.queryPermission?.(want) === 'granted' || !root.queryPermission) return;
+      if (await root.requestPermission(want) !== 'granted') throw new DOMException('', 'NotAllowedError');
+    },
+    async read(path) {
+      const f = await file(path);
+      try { return f && { text: await f.text(), at: f.lastModified }; } catch (e) { if (isMissing(e)) return null; throw e; }
+    },
+    async write(path, data) {
+      const dir = await open(path.slice(0, -1), true);
+      const out = await (await dir.getFileHandle(path.at(-1), { create: true })).createWritable();
+      try { await out.write(data); } catch (e) { await out.abort().catch(() => {}); throw e; }
+      await out.close();                     // 關閉時才一次換掉舊檔，寫到一半斷線不會弄壞原檔
+    },
+    async list(dir) {
+      try {
+        const out = [];
+        for await (const [name, h] of (await open(dir, false)).entries()) if (h.kind === 'file') { const f = await h.getFile(); out.push({ name, at: f.lastModified, blob: f }); }
+        return out;
+      } catch (e) { if (isMissing(e)) return []; throw e; }
+    },
+    async remove(path) { await (await open(path.slice(0, -1), false)).removeEntry(path.at(-1)); },
+    // 這個工具存的所有檔案：紀錄檔，以及各學年度的備份和匯出檔案。資料夾裡的其他檔案不算
+    async files() {
+      const out = [];
+      const walk = async (dir, path) => { for await (const [name, h] of dir.entries()) { if (h.kind === 'file') out.push([...path, name]); else await walk(h, [...path, name]); } };
+      for await (const [name, h] of root.entries()) {
+        if (h.kind === 'file') { if (isDbFile(name)) out.push([name]); continue; }
+        if (isYearDir(name)) for (const sub of [AUTO_DIR, MANUAL_DIR, EXPORT_DIR]) try { await walk(await h.getDirectoryHandle(sub), [name, sub]); } catch (e) { if (!isMissing(e)) throw e; }
+      }
+      return out;
+    },
+    // 這些檔案刪掉後，把空了的學年度資料夾也清掉；whole：連最外層的資料夾也清。裡面還有東西的資料夾會原樣留著
+    async tidy(paths, whole) {
+      const clear = async (dir, names) => {
+        for (const name of names) try {
+          const h = await dir.getDirectoryHandle(name);
+          const inside = [];
+          for await (const [n, x] of h.entries()) if (x.kind === 'directory') inside.push(n);
+          await clear(h, dir === root ? inside.filter((n) => [AUTO_DIR, MANUAL_DIR, EXPORT_DIR].includes(n)) : inside);
+          await dir.removeEntry(name);
+        } catch { /* 不是空的，或正在同步：留著 */ }
+      };
+      await clear(root, new Set(paths.map((p) => p[0]).filter(isYearDir)));
+      if (!whole) return false;
+      return await root.remove?.().then(() => false, (e) => !isMissing(e)) ?? true;        // true：資料夾還留著
+    },
+  };
+};
+
+/* ---- 紀錄庫：版本核對、自動備份、寫入後再讀回確認 ---- */
+class Store {
+  constructor(kind, name, disk) { Object.assign(this, { kind, name, disk, rev: null, seq: 0, last: 0 }); }
+
+  lock(work) {
+    const run = () => work();
+    return navigator.locks && this.kind !== 'memory' ? navigator.locks.request('sped-services-personal', run) : run();
+  }
+  async readFile() {
+    const file = await this.disk.read([DB_FILE]);
+    if (!file?.text) return null;             // 空檔案是建立到一半被關掉留下的，當作沒有
+    let box;
+    try { box = JSON.parse(file.text); } catch { throw new Error('紀錄檔無法讀取，可能還在同步中。請稍候再按「重新讀取」；若仍無法讀取，請用「' + AUTO_DIR + '」資料夾裡的備份還原。'); }
+    if (box?.format !== FORMAT || !box.rev) throw new Error('紀錄檔格式不符，請確認選對資料夾。');
+    return box;
+  }
+  async writeFile(data) {
+    const box = { format: FORMAT, scope: 'all', saved: new Date().toISOString(), app: 'sped-services-personal', rev: crypto.randomUUID(), seq: this.seq + 1, last: this.last, data };
+    await this.disk.write([DB_FILE], JSON.stringify(box));
+    const back = await this.readFile();
+    if (back?.rev !== box.rev) throw new Error('寫入後核對不符，請重新載入最新資料，確認紀錄是否已存檔。');
+    this.rev = box.rev; this.seq = box.seq;
+  }
+
+  // 讀取紀錄。create：找不到檔案時，建立空白的新檔
+  load(options) { return this.lock(() => this.loadNow(options)); }
+  async loadNow({ create = false } = {}) {
+    await this.disk.ready?.();
+    let box = await this.readFile();
+    if (!box) {
+      if (!create) throw new MissingFile();
+      this.rev = null; this.seq = 0; this.last = thisYear();
+      await this.writeFile({ years: [thisYear()], rows: [], trash: [] });
+      box = await this.readFile();
+    }
+    const data = checkDb(box.data);
+    data.years = [...data.years].sort((a, b) => b - a);
+    this.rev = box.rev; this.seq = box.seq || 0; this.last = box.last || 0;
+    if (this.last !== thisYear()) {             // 進入新學年度時，自動加上新的分頁
+      this.last = thisYear();
+      if (!data.years.includes(this.last)) { data.years.unshift(this.last); data.years.sort((a, b) => b - a); await this.writeFile(data); }
+    }
+    return { data, warning: await this.lookForCopies() };
+  }
+  // 兩台電腦同時編輯時，雲端硬碟會多出「…(1).json」這類副本
+  async lookForCopies() {
+    if (this.kind !== 'folder') return '';
+    const extra = (await this.disk.list([])).filter((f) => f.name !== DB_FILE && isDbFile(f.name));
+    return extra.length ? '資料夾裡另有 ' + extra.map((f) => '「' + f.name + '」').join('、') + '，可能是兩台電腦同時編輯留下的副本。請到「備份與還原」用「合併匯入 JSON」選這個檔案核對，核對後再刪除副本。' : '';
+  }
+
+  // mode：normal 一般存檔；其他（還原、合併、排除日期設定、刪除學年度）會多留一份安全備份
+  save(next, mode, step) {
+    return this.lock(async () => {
+      step('1/4　核對最新版本…');
+      await this.disk.ready?.();
+      const box = await this.readFile();
+      if (!box) throw new MissingFile();
+      if (box.rev !== this.rev) throw new NewerVersion();
+      const now = box.data;
+      const years = new Set([...now.years, ...next.years, ...now.trash.map((t) => t.year), ...next.trash.map((t) => t.year)]);
+      const day = today();
+      for (const year of years) {
+        const before = onlyYear(now, year), after = onlyYear(next, year);
+        if (now.years.includes(year) === next.years.includes(year) && JSON.stringify(before) === JSON.stringify(after)) continue;
+        step('2/4　建立 ' + year + ' 學年度備份…');
+        const dir = [yearDir(year), AUTO_DIR], head = yearDir(year) + '_';
+        const hadData = before.rows.length + before.trash.length > 0;
+        const daily = head + day + '_修改前備份.json';
+        if (hadData && !await this.disk.read([...dir, daily])) await this.disk.write([...dir, daily], backupJson(before, 'year'));
+        if (hadData && mode !== 'normal') await this.disk.write([...dir, head + stamp() + '_安全備份.json'], backupJson(before, 'year'));
+        await this.disk.write([...dir, head + '最新服務紀錄備份.json'], backupJson(after, 'year'));
+        const old = (await this.disk.list(dir)).map((f) => f.name).filter((n) => /_\d{4}-\d\d-\d\d_修改前備份\.json$/.test(n)).sort().reverse().slice(CONFIG.dailyBackups);
+        for (const name of old) await this.disk.remove([...dir, name]).catch(() => {});
+      }
+      step('3/4　寫入紀錄…');
+      await this.writeFile(next);
+      step('4/4　完成核對');
+    });
+  }
+
+  async backups(year) {
+    await this.disk.ready?.();
+    const list = (await this.disk.list([yearDir(year), AUTO_DIR])).filter((f) => f.name.endsWith('備份.json'));
+    // 時間以備份內容記的為準。檔案搬移或同步之後，檔案本身的日期會改變
+    await Promise.all(list.map(async (f) => { f.at = Date.parse(/"saved":"([^"]+)"/.exec(await f.blob.slice(0, 300).text())?.[1]) || f.at; }));
+    return list.sort((a, b) => b.at - a.at);
+  }
+  async readBackup(year, name) {
+    const file = await this.disk.read([yearDir(year), AUTO_DIR, name]);
+    const box = file && JSON.parse(file.text);
+    if (box?.format !== FORMAT || box.data?.years?.length !== 1 || box.data.years[0] !== year) throw new Error('備份檔內容不符，請改選另一份。');
+    return box.data;
+  }
+  async put(year, folder, name, data) {
+    await this.disk.ready?.();
+    await this.disk.write([yearDir(year), folder, name], data);
+    return yearDir(year) + '／' + folder + '／' + name;
+  }
+}
+
+/* ---- 選擇資料夾 ---- */
+const canPickFolder = typeof window.showDirectoryPicker === 'function';
+// made：這一層資料夾是工具自己建立的，搬走後可以一起清掉
+const folderStore = (dir, name, made = dir.name === CONFIG.siteName) => Object.assign(new Store('folder', name, folderDisk(dir)), { made });
+const hasDb = async (dir) => { try { return (await (await dir.getFileHandle(DB_FILE)).getFile()).size > 0; } catch (e) { if (isMissing(e)) return false; throw e; } };
+
+// 查看選好的資料夾：這一層或下一層有沒有紀錄檔、是不是空的、是不是目前的存放位置
+async function lookInto(picked, now) {
+  const root = now?.kind === 'folder' ? now.disk.root : null;
+  const isNow = async (dir) => !!root && await root.isSameEntry(dir);
+  const inside = root && await root.resolve(picked);
+  if ((inside?.length && isYearDir(inside[0])) || (isYearDir(picked.name) && await picked.getDirectoryHandle(AUTO_DIR).then(() => true, () => false))) throw new Error('「' + picked.name + '」是這個工具存放備份用的資料夾，請改選其他位置。');
+  const here = await hasDb(picked), dirs = [], hits = [];
+  let empty = true;
+  for await (const [name, h] of picked.entries()) { if (!name.startsWith('.')) empty = false; if (h.kind === 'directory') dirs.push(h); }
+  const limit = Date.now() + 6000;            // 資料夾很多或雲端硬碟反應慢時，最多找 6 秒
+  if (here) hits.push({ dir: picked, name: picked.name });
+  else for (let i = 0; i < dirs.length && Date.now() < limit; i += 25) {
+    const look = dirs.slice(i, i + 25).map(async (dir) => { if (await hasDb(dir).catch(() => false)) hits.push({ dir, name: picked.name + '／' + dir.name }); });
+    await Promise.race([Promise.all(look), new Promise((done) => setTimeout(done, limit - Date.now()))]);
+  }
+  const found = [...hits];
+  for (const f of found) {
+    f.now = await isNow(f.dir);
+    try { const box = await folderStore(f.dir, f.name).readFile(); f.at = Date.parse(box.saved); f.info = box.data.rows.length + ' 筆，最後存檔 ' + showTime(f.at); } catch { f.at = 0; f.info = '目前無法讀取，可能還在同步'; }
+  }
+  return { picked, here, empty, isNow: await isNow(picked), found: found.sort((a, b) => b.at - a.at) };       // 最近存檔的排前面
+}
+
+// 準備新的存放位置：name 有值就建立子資料夾，空白表示直接放在選的資料夾裡
+async function preparePlace(picked, name, now) {
+  if (name != null && (!name || /[\\/:*?"<>|]|^\.|\.$/.test(name))) throw new Error('資料夾名稱不能空白、不能以句點開頭或結尾，也不能有 \\ / : * ? " < > | 這些符號。');
+  const root = now?.kind === 'folder' ? now.disk.root : null;
+  const base = root && await root.resolve(picked);                                        // 選的資料夾在目前位置的裡面時，回傳中間經過的資料夾名稱
+  if (base && isYearDir([...base, name ?? ''][0])) throw new Error('「' + name + '」是這個工具存放備份用的資料夾，請換一個名稱。');
+  let dir = picked, made = false;
+  if (name != null) try {
+    dir = await picked.getDirectoryHandle(name).catch((e) => { if (!isMissing(e)) throw e; made = true; return picked.getDirectoryHandle(name, { create: true }); });
+  } catch (e) { throw e.name === 'TypeError' || e.name === 'TypeMismatchError' ? new Error('不能用「' + name + '」當資料夾名稱，請換一個。') : e; }
+  const full = name == null ? picked.name : picked.name + '／' + name;
+  if (await root?.isSameEntry(dir)) throw new Error('「' + full + '」就是目前的存放位置，請換一個名稱或位置。');
+  if (await hasDb(dir)) throw new Error('「' + full + '」裡已經有紀錄檔，請換一個名稱或位置。');
+  return Object.assign(folderStore(dir, full, made || dir.name === CONFIG.siteName), { fresh: made });       // fresh：剛剛才建立的空資料夾
+}
+
+const sameBytes = async (a, b) => {
+  if (!a || !b || a.size !== b.size) return false;
+  const [x, y] = (await Promise.all([a.arrayBuffer(), b.arrayBuffer()])).map((v) => new Uint8Array(v));
+  return x.every((v, i) => v === y[i]);
+};
+// 把紀錄檔、備份和匯出檔案搬到新位置。全部複製並逐一核對後才刪除原位置的檔案；
+// 中途失敗會收回已經複製的部分，原位置的紀錄完全不變。ready：新位置可以使用時執行，之後才開始刪除
+function moveStore(from, to, step, ready) {
+  return from.lock(async () => {
+    const isMain = (path) => path.join('/') === DB_FILE;
+    const copied = [];
+    let list, first;
+    try {
+      await from.disk.ready?.();
+      const start = await from.readFile();
+      if (!start) throw new MissingFile();
+      list = (await from.disk.files()).sort((a, b) => isMain(a) - isMain(b));           // 紀錄檔最後才複製
+      for (const [i, path] of list.entries()) {
+        step((i + 1) + '/' + list.length + '　複製並核對檔案…');
+        const blob = await from.disk.file(path);
+        if (!blob) throw new Error('原位置的「' + path.at(-1) + '」剛才有變動，請再試一次。');
+        let target = path;
+        for (let n = 1, old; (old = await to.disk.file(target))?.size; n++) {             // 新位置已有同名檔案：內容相同就沿用，不同就換檔名，不覆蓋
+          if (await sameBytes(blob, old)) { target = null; break; }
+          if (isMain(path)) throw new Error('新位置剛才多了一個紀錄檔，可能是雲端硬碟同步完成，請重新選擇一次。');
+          target = [...path.slice(0, -1), '搬移' + (n > 1 ? n : '') + '_' + path.at(-1)];
+        }
+        if (!target) continue;
+        copied.push(target);
+        await to.disk.write(target, blob);
+        if (!await sameBytes(blob, await to.disk.file(target))) throw new Error('「' + path.at(-1) + '」複製後核對不符，請再試一次。');
+      }
+      if ((await from.readFile())?.rev !== start.rev) throw new Error('搬移時，原位置的紀錄有更新，請再試一次。');
+      first = await to.loadNow();
+      await ready();
+    } catch (e) {
+      for (const path of copied) await to.disk.remove(path).catch(() => {});
+      await to.disk.tidy(copied, to.fresh).catch(() => {});
+      throw e;
+    }
+    step('整理原位置…');
+    const left = [];
+    for (const path of [...list].reverse()) await from.disk.remove(path).catch((e) => { if (!isMissing(e)) left.push(path.join('／')); });      // 先刪紀錄檔，避免之後開到舊的
+    const kept = await from.disk.tidy(list, from.made).catch(() => true);
+    return { first, count: list.length, left, kept };
+  });
+}
+
+/* ==========================================================================
+   Excel（.xlsx）：直接在瀏覽器裡產生，不需要連網
+   ========================================================================== */
+const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+function zip(files) {
+  const enc = new TextEncoder(), body = [], index = [];
+  let at = 0;
+  const pack = (sizes, values) => {
+    const view = new DataView(new ArrayBuffer(sizes.reduce((a, b) => a + b, 0)));
+    let p = 0;
+    sizes.forEach((s, i) => { s === 4 ? view.setUint32(p, values[i], true) : view.setUint16(p, values[i], true); p += s; });
+    return new Uint8Array(view.buffer);
+  };
+  const now = new Date(Date.now() + TAIPEI);
+  const time = (now.getUTCHours() << 11) | (now.getUTCMinutes() << 5) | (now.getUTCSeconds() >> 1);
+  const date = ((now.getUTCFullYear() - 1980) << 9) | ((now.getUTCMonth() + 1) << 5) | now.getUTCDate();
+  for (const [name, text] of Object.entries(files)) {
+    const n = enc.encode(name), d = enc.encode(text);
+    let crc = 0xffffffff;
+    for (const b of d) crc = CRC[(crc ^ b) & 255] ^ (crc >>> 8);
+    crc = (crc ^ 0xffffffff) >>> 0;
+    const info = [20, 0, 0, time, date, crc, d.length, d.length, n.length, 0];
+    const sizes = [2, 2, 2, 2, 2, 4, 4, 4, 2, 2];
+    const head = pack([4, ...sizes], [0x04034b50, ...info]);
+    body.push(head, n, d);
+    index.push(pack([4, 2, ...sizes, 2, 2, 2, 4, 4], [0x02014b50, 20, ...info, 0, 0, 0, 0, at]), n);
+    at += head.length + n.length + d.length;
+  }
+  const size = index.reduce((a, b) => a + b.length, 0), count = index.length / 2;
+  return new Blob([...body, ...index, pack([4, 2, 2, 2, 2, 4, 4, 2], [0x06054b50, 0, 0, count, count, size, at, 0])], { type: XLSX_TYPE });
+}
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+function makeExcel(rows) {
+  const columns = CONFIG.excelColumns;
+  const letter = (i) => String.fromCharCode(65 + i);
+  const safe = (v) => String(v).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  const cell = (v, i, r) => {
+    const where = ' r="' + letter(i) + r + '" s="' + (r === 1 ? 1 : 0) + '"';
+    if (v === '' || v == null) return '<c' + where + '/>';
+    return typeof v === 'number' ? '<c' + where + '><v>' + v + '</v></c>' : '<c' + where + ' t="inlineStr"><is><t xml:space="preserve">' + safe(v) + '</t></is></c>';
+  };
+  const xml = (s) => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + s;
+  const ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const pkg = 'http://schemas.openxmlformats.org/package/2006/';
+  const type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
+  const font = (bold) => '<font>' + (bold ? '<b/>' : '') + '<sz val="12"/><name val="標楷體"/><family val="4"/><charset val="136"/></font>';
+  const style = (n) => '<xf numFmtId="0" fontId="' + n + '" fillId="' + n * 2 + '" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>';
+  const all = [columns.map((c) => c[0]), ...rows];
+  return zip({
+    '[Content_Types].xml': xml('<Types xmlns="' + pkg + 'content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="' + type + 'sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="' + type + 'worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="' + type + 'styles+xml"/></Types>'),
+    '_rels/.rels': xml('<Relationships xmlns="' + pkg + 'relationships"><Relationship Id="rId1" Type="' + rel + '/officeDocument" Target="xl/workbook.xml"/></Relationships>'),
+    'xl/workbook.xml': xml('<workbook xmlns="' + ns + '" xmlns:r="' + rel + '"><sheets><sheet name="' + safe(CONFIG.sheetName) + '" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">\'' + safe(CONFIG.sheetName) + '\'!$1:$1</definedName></definedNames></workbook>'),
+    'xl/_rels/workbook.xml.rels': xml('<Relationships xmlns="' + pkg + 'relationships"><Relationship Id="rId1" Type="' + rel + '/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="' + rel + '/styles" Target="styles.xml"/></Relationships>'),
+    'xl/styles.xml': xml('<styleSheet xmlns="' + ns + '"><fonts count="2">' + font(false) + font(true) + '</fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDDECF8"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2">' + style(0) + style(1) + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'),
+    'xl/worksheets/sheet1.xml': xml('<worksheet xmlns="' + ns + '"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>' + columns.map((c, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + c[1] + '" customWidth="1"/>').join('') + '</cols><sheetData>' + all.map((r, n) => '<row r="' + (n + 1) + '">' + r.map((v, i) => cell(v, i, n + 1)).join('') + '</row>').join('') + '</sheetData><autoFilter ref="A1:' + letter(columns.length - 1) + all.length + '"/><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>'),
+  });
+}
+function download(name, data, type) {
+  const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+/* ==========================================================================
+   畫面元件
+   ========================================================================== */
+const { html, render, useState, useEffect, useLayoutEffect, useRef, useMemo } = htmPreact;
+
+const Icon = ({ n, s = 1.2 }) => html`<svg class="icon" style=${{ width: s + 'rem', height: s + 'rem' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" dangerouslySetInnerHTML=${{ __html: ICONS[n] }}></svg>`;
+
+const Select = ({ label, value, onPick, disabled, children }) => html`
+  <span class="select">
+    <select aria-label=${label} value=${value} disabled=${disabled} onChange=${(e) => onPick(e.target.value)}>${children}</select>
+    <${Icon} n="down" s=${1} />
+  </span>`;
+
+const DeleteButton = ({ children, ...rest }) => html`<button type="button" ...${rest} class="deleteButton"><${Icon} n="trash" s=${1.1} />${children}</button>`;
+
+const two = (n) => String(n).padStart(2, '0');
+const HOURS = Array.from({ length: 24 }, (_, i) => two(i));
+const MINUTES = Array.from({ length: 60 }, (_, i) => two(i));
+// 24 小時制時間；optional 表示可以留空
+function Clock({ label, value, optional, onPick }) {
+  const [h = '', m = ''] = value ? value.split(':') : [];
+  const list = (all) => html`${(optional || !value) && html`<option value="">--</option>`}${all.map((x) => html`<option key=${x} value=${x}>${x}</option>`)}`;
+  return html`
+    <div class="field" role="group" aria-label=${label}>${label}
+      <div class="clock">
+        <select aria-label=${label + '小時'} value=${h} onChange=${(e) => onPick(e.target.value && e.target.value + ':' + (m || '00'))}>${list(HOURS)}</select>
+        <span>:</span>
+        <select aria-label=${label + '分鐘'} value=${m} onChange=${(e) => onPick(e.target.value && (h || '00') + ':' + e.target.value)}>${list(MINUTES)}</select>
+      </div>
+    </div>`;
+}
+
+// 還有內容沒存好時，關閉分頁前先提醒
+function useLeaveWarning(on) {
+  useEffect(() => {
+    if (!on) return;
+    const warn = (e) => { e.preventDefault(); e.returnValue = ''; };
+    addEventListener('beforeunload', warn);
+    return () => removeEventListener('beforeunload', warn);
+  }, [on]);
+}
+
+const composing = (e) => e.isComposing || e.keyCode === 229;      // 注音輸入法正在選字，這時的按鍵不處理
+
+function Dialog({ title, wide, busy, onClose, children }) {
+  const ref = useRef(), alive = useRef(true);
+  const onEsc = (e) => {
+    if (e.key !== 'Escape' || composing(e) || e.target.tagName === 'SELECT' || e.target.type === 'date') return;
+    e.preventDefault();
+    if (!busy) onClose();
+  };
+  useLayoutEffect(() => {
+    ref.current.showModal();
+    return () => { alive.current = false; ref.current?.close(); };
+  }, []);
+  const steps = /^(\d+)\/(\d+)/.exec(busy);                  // 「2/4　…」這類進度，多顯示一條進度列
+  return html`
+    <dialog ref=${ref} class=${wide ? 'wide' : ''} aria-label=${title} onKeyDown=${onEsc}
+      onCancel=${(e) => { if (e.target === ref.current) { e.preventDefault(); if (!busy) onClose(); } }}
+      onClose=${(e) => { if (e.target === ref.current && alive.current && !ref.current.open) ref.current.showModal(); }}>
+      <div class="dlgHead">
+        <h2 tabindex="-1" autofocus>${title}</h2>
+        <button type="button" class="plain" aria-label="關閉" disabled=${!!busy} onClick=${onClose}><${Icon} n="x" s=${1.5} /></button>
+      </div>
+      ${children}
+      ${busy && html`<div class="busyMsg" role="status"><span>${busy}</span>${steps && html`<progress max=${steps[2]} value=${steps[1]}></progress>`}</div>`}
+    </dialog>`;
+}
+
+// 確認視窗：const ok = await ask('…', { ok: '離開' })
+let openAsk;
+const ask = (text, options = {}) => new Promise((resolve) => openAsk({ text, ...options, resolve }));
+function AskHost() {
+  const [q, setQ] = useState(null);
+  openAsk = setQ;
+  if (!q) return null;
+  const done = (answer) => { setQ(null); q.resolve(answer); };
+  return html`
+    <${Dialog} key=${q.text} title=${q.title || '請確認'} onClose=${() => done(false)}>
+      <p class="pre">${q.text}</p>
+      <div class="buttons">
+        <button type="button" onClick=${() => done(false)}>${q.cancel || '取消'}</button>
+        <button type="button" class=${q.danger ? 'danger' : 'primary'} onClick=${() => done(true)}>${q.ok || '確定'}</button>
+      </div>
+    <//>`;
+}
+
+/* ---- 服務內容（四大項目、情境、作法、歷程）---- */
+function ServiceFields({ row, patch, children }) {
+  const [tab, setTab] = useState(row.kind);
+  const [peek, setPeek] = useState(false);
+  const all = servicesOf(row), filled = filledServices(row);
+  const now = all.find((s) => s.kind === tab) || { kind: tab, items: [], scene: '', extra: '', parts: [] };
+  const setting = CONFIG.kinds[tab];
+  const change = (part) => patch({ services: [...all.filter((s) => s.kind !== tab), { ...now, ...part }].sort((a, b) => a.kind - b.kind) });
+  const toggle = (list, x) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
+  const methods = [...setting.methods, ...now.items.filter((t) => !setting.methods.includes(t))];
+  const { partsMethod, courseMethod } = CONFIG;
+  return html`
+    <h4>服務項目 *</h4>
+    <div class="kinds">
+      ${CONFIG.kinds.map((k, i) => {
+        const f = filled.find((s) => s.kind === i);
+        return html`<button key=${i} type="button" class=${tab === i ? 'active' : ''} aria-pressed=${tab === i} aria-label=${k.name} onClick=${() => setTab(i)}>
+          <${Icon} n=${k.icon} s=${1.35} />${k.name}${f && html`<b>${f.items.length + (f.extra.trim() ? 1 : 0)}</b>`}
+        </button>`;
+      })}
+    </div>
+    <div class="goal">服務目標　${setting.goal}</div>
+    <h4>服務情境</h4>
+    <div class="chips">
+      ${setting.scenes.map((s) => html`<button key=${s} type="button" class=${now.scene === s ? 'active' : ''} aria-pressed=${now.scene === s} onClick=${() => change({ scene: now.scene === s ? '' : s })}>${s}</button>`)}
+      <input aria-label="服務情境" maxlength="80" placeholder=${setting.sceneHint} value=${now.scene} onInput=${(e) => change({ scene: e.target.value })} />
+    </div>
+    <h4>具體作法 *　<small>可複選，或直接填寫其他內容</small></h4>
+    <div class="checks">
+      ${methods.map((text) => {
+        const on = now.items.includes(text);
+        return html`<div key=${text}>
+          <label><input type="checkbox" checked=${on} onChange=${() => change({ items: toggle(now.items, text) })} /><span>${text}${setting.methods.includes(text) ? '' : '（舊版原文）'}</span></label>
+          ${on && tab === partsMethod.kind && text === partsMethod.text && html`<div class="sub">${partsMethod.parts.map((p) => html`<label key=${p}><input type="checkbox" checked=${now.parts.includes(p)} onChange=${() => change({ parts: toggle(now.parts, p) })} /><span>${p}</span></label>`)}</div>`}
+          ${on && tab === courseMethod.kind && text === courseMethod.text && html`<div class="sub"><label for="course">課程名稱（選填）</label><input id="course" maxlength="100" value=${now.course || ''} onInput=${(e) => change({ course: e.target.value })} /></div>`}
+        </div>`;
+      })}
+    </div>
+    <input aria-label="其他服務內容或補充說明" maxlength="300" placeholder="其他服務內容或補充說明" value=${now.extra} onInput=${(e) => change({ extra: e.target.value })} />
+    <h4>服務歷程與評估</h4>
+    <textarea aria-label="服務歷程與評估" rows="4" maxlength=${CONFIG.noteMax} placeholder="簡記觀察、處理經過、學生反應或後續追蹤事項…" value=${row.note} onInput=${(e) => patch({ note: e.target.value })}></textarea>
+    ${children[0]}
+    <div class="buttons">
+      <button type="button" class="peek" aria-expanded=${peek} onClick=${() => setPeek(!peek)}>已填 ${filled.length} 類　${peek ? '收合' : '查看'}內容<${Icon} n="down" s=${1} /></button>
+      ${children[1]}
+    </div>
+    ${peek && html`<section class="preview" role="status">
+      <h4>服務內容預覽</h4>
+      ${filled.length ? filled.map((s) => html`<div key=${s.kind}><b>${kindName(s.kind)}　${s.scene}</b>${methodTexts(s).map((t) => html`<p>${t}</p>`)}</div>`) : html`<p>尚未勾選或填寫服務內容。</p>`}
+    </section>`}`;
+}
+
+/* ---- 定時服務：排除日期 ---- */
+function ExclusionBox({ row, ctx, patch, adding }) {
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState(null);          // { day, note }
+  adding.current = !!form;
+  const ok = isISO(row.date) && isISO(row.until) && schoolYearOf(row.date) === row.year && schoolYearOf(row.until) === row.year && row.until >= row.date;
+  const t = ok ? tally(row, '', ctx) : { days: {} };
+  const days = Object.keys(t.days).sort();
+  const own = row.exclusions || {};
+  const missing = ok && yearSetting(ctx, row.year).auto ? calendarYears(row.year).filter((y) => !ctx.calendars[y] && y >= +row.date.slice(0, 4) && y <= +row.until.slice(0, 4)) : [];
+  const usable = form && ok && isISO(form.day) && form.day >= row.date && form.day <= row.until && slotsOf(row).some((s) => slotDays(s).includes(weekdayOf(form.day))) && !t.days[form.day];
+  const drop = (d) => { const next = { ...own }; delete next[d]; patch({ exclusions: next }); };
+  const add = () => { patch({ exclusions: { ...own, [form.day]: form.note.trim() || '個別排除' } }); setForm(null); };
+  return html`
+    <div class="exbox">
+      <button type="button" class="exhead" aria-expanded=${open} onClick=${() => { if (open) setForm(null); setOpen(!open); }}>
+        <${Icon} n="calendar" />排除日期<span>${ok ? '已排除 ' + days.length + ' 天' : '請確認日期'}</span><em>${open ? '收合' : '查看與調整'}</em><${Icon} n="down" s=${1} />
+      </button>
+      ${missing.length > 0 && html`<small class="block">尚缺 ${missing.join('、')} 年假日，請至「管理學年度」補入。</small>`}
+      ${open && html`<div class="exdetail">
+        ${row.people?.length > 1 && html`<small>這筆排除日期會套用到同筆的所有個案。</small>`}
+        ${days.flatMap((d) => t.days[d].map(({ name, type }) => html`<div class="exrow" key=${d + type}>${d}（${WEEK[weekdayOf(d)]}）<span>${name}</span>${type === '本筆' ? html`<${DeleteButton} aria-label=${'移除 ' + d} title="移除排除日期" onClick=${() => drop(d)} />` : html`<small>${type}</small>`}</div>`))}
+        ${Object.keys(own).filter((d) => !t.days[d]).sort().map((d) => html`<div class="exrow" key=${d}>${d}<span>${own[d]}（時段外，不扣除）</span><${DeleteButton} aria-label=${'移除 ' + d} title="移除排除日期" onClick=${() => drop(d)} /></div>`)}
+        ${form ? html`
+          <div class="exrow exnew">
+            <input type="date" aria-label="本筆排除日期" min=${row.date} max=${row.until} value=${form.day} onInput=${(e) => setForm({ ...form, day: e.target.value })} />
+            <input aria-label="排除原因" placeholder="原因（選填）" maxlength="60" value=${form.note} onInput=${(e) => setForm({ ...form, note: e.target.value })} onKeyDown=${(e) => { if (e.key === 'Enter' && !composing(e)) { e.preventDefault(); if (usable) add(); } }} />
+            <button type="button" disabled=${!usable} onClick=${add}>加入</button>
+            <button type="button" onClick=${() => setForm(null)}>取消</button>
+          </div>
+          ${form.day && !usable && html`<small class="block">${t.days[form.day] ? '此日期已排除。' : '請選擇期間內的服務日。'}</small>`}`
+        : html`<button type="button" class="soft" disabled=${!ok} onClick=${() => setForm({ day: '', note: '' })}><${Icon} n="plus" s=${1} />新增這筆服務的排除日期</button>`}
+        ${ok && !slotProblem(row) && html`<div class="extotal"><span>原訂 ${t.raw} 次，扣除 ${t.raw - t.count} 次</span><strong>計入 ${t.count} 次・${t.minutes} 分鐘</strong></div>`}
+      </div>`}
+    </div>`;
+}
+
+/* ---- 新增、編輯、複製紀錄 ---- */
+function EditDialog({ first, copying, db, ctx, busy, stale, onSave, onReload, onClose }) {
+  const [d, setD] = useState(first);
+  const [msg, setMsg] = useState('');
+  const [info, setInfo] = useState('');
+  const [review, setReview] = useState(null);      // 重新載入後，同一筆已被別處改過：{ latest }
+  const base = useRef(first), newId = useRef(''), adding = useRef(false), bottom = useRef();
+  const dirty = JSON.stringify(d) !== JSON.stringify(first);
+  const patch = (part) => setD((old) => ({ ...old, ...part }));
+  const slots = slotsOf(d);
+  const setSlot = (i, part) => patch({ slots: slots.map((s, n) => (n === i ? { ...s, ...part } : s)) });
+  const setPerson = (i, part) => patch({ people: d.people.map((p, n) => (n === i ? { ...p, ...part } : p)) });
+  const names = useMemo(() => [...new Set(db.rows.flatMap((r) => peopleOf(r).map((p) => p.name)))].sort((a, b) => a.localeCompare(b, 'zh-TW')), [db]);
+
+  useLeaveWarning(dirty);
+  useEffect(() => { if (msg || review) bottom.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [msg, review]);
+
+  const close = async () => { if (!busy && (!dirty || await ask('離開編輯會捨棄未儲存的內容，確定離開？', { ok: '離開', cancel: '繼續編輯' }))) onClose(); };
+
+  async function submit(e) {
+    e.preventDefault();
+    if (busy || stale || review) return;
+    setInfo('');
+    const no = (text) => setMsg(text);
+    if (adding.current) return no('請先按「加入」或取消本筆排除日期。');
+    if (!db.years.includes(d.year)) return no('請重新選擇學年度。');
+    if (d.id && !db.rows.some((r) => r.id === d.id)) return no('原紀錄已移除，請重新載入。');
+    const people = d.people.map((p) => ({ name: p.name.trim(), cls: p.cls.trim() }));
+    if (people.some((p) => !p.name) || !methodsText(d)) return no('請填寫每位個案的姓名或代碼，並勾選作法或填寫其他服務內容。');
+    if (new Set(people.map((p) => p.name)).size !== people.length) return no('個案重複，同名學生請使用不同代碼。');
+    if (servicesOf(d).some((s) => s.scene.trim() && !isFilled(s))) return no('已填寫情境的類別請補上具體作法，或清空該情境。');
+    if (!isISO(d.date)) return no('請填寫正確的日期。');
+    const row = packServices({ ...d, people });
+    delete row.name; delete row.cls;
+    if (row.repeat) {
+      row.slots = slotsOf(row);
+      if (!row.id && row.slots.some((s) => !PICK_DAYS.includes(s.weekday))) return no('請將舊版週末時段改為平日。');
+      Object.assign(row, row.slots[0]);
+      if (!isISO(row.until) || row.until < row.date) return no('結束日期不可早於開始日期。');
+      if (schoolYearOf(row.until) !== row.year) return no('請在同一學年度內設定起訖日。跨學年度可複製後另建一筆。');
+      const problem = slotProblem(row);
+      if (problem) return no(problem);
+    } else for (const key of ['exclusions', 'until', 'weekday', 'slots']) delete row[key];
+    if (!row.start) return no('請填寫開始時間。');
+    if (row.end && lengthOf(row) <= 0) return no('結束時間須晚於開始時間。');
+    if (schoolYearOf(row.date) !== row.year) return no('日期不在所選學年度內，請調整日期或學年度。');
+    row.sem = semesterOf(row.date);
+    if (row.exclusions && !Object.keys(row.exclusions).length) delete row.exclusions;
+    const isNew = !row.id;
+    if (isNew) row.id = newId.current ||= crypto.randomUUID();     // 重試時沿用同一個編號，不會重複新增
+    setMsg('');
+    const problem = await onSave(row, isNew);
+    if (problem) setMsg(problem);
+  }
+
+  async function reload() {
+    setMsg('');
+    const { problem, db: latestDb } = await onReload();
+    if (problem) return setMsg(problem);
+    const latest = latestDb.rows.find((r) => r.id === (d.id || newId.current));
+    const changed = d.id ? !latest || JSON.stringify(latest) !== JSON.stringify(base.current) : !!latest;
+    if (changed) setReview({ latest });
+    else setInfo('已載入最新資料，保留了這次輸入。確認內容後再儲存。');
+    if (!latestDb.years.includes(d.year)) setMsg('原學年度已移除，請重新選擇學年度及日期。');
+  }
+  function settle(useLatest) {
+    const { latest } = review;
+    base.current = latest;
+    newId.current = '';
+    if (useLatest) setD({ ...latest, people: peopleOf(latest) });
+    else patch({ id: latest?.id });
+    setInfo(useLatest ? '已帶入最新版本。' : latest ? '已保留本頁內容。再按儲存將取代那筆紀錄。' : '已保留為新增草稿，儲存後會建立新紀錄。');
+    setReview(null);
+  }
+
+  return html`
+    <${Dialog} wide title=${d.id ? '編輯紀錄' : copying ? '複製紀錄' : '新增紀錄'} busy=${busy} onClose=${close}>
+      <form novalidate onKeyDown=${(e) => { if (e.key === 'Enter' && e.target.matches('input:not([type=checkbox])')) e.preventDefault(); }}>
+        <fieldset class="bare" disabled=${!!busy}>
+          ${copying && html`<div class="countHint">已清空歷程，請確認日期與時段。儲存後會新增一筆紀錄。</div>`}
+          <label class="repeat"><input type="checkbox" checked=${!!d.repeat} onChange=${(e) => patch(e.target.checked ? { repeat: true, until: d.until || d.date, slots } : { repeat: false, start: slots[0].start, end: slots[0].end, slots: undefined, weekday: undefined })} />定時服務記錄</label>
+          <div class="grid">
+            <label class="field">學年度
+              <${Select} label="學年度" value=${d.year} onPick=${(v) => { const date = moveToYear(d.date || today(), +v); patch({ year: +v, date, sem: semesterOf(date) }); }}>
+                ${!db.years.includes(d.year) && html`<option value=${d.year} disabled>已移除，請重選</option>`}
+                ${db.years.map((y) => html`<option key=${y} value=${y}>${y}</option>`)}
+              <//>
+            </label>
+            <label class="field">${d.repeat ? '開始日期' : '日期（第 ' + d.sem + ' 學期）'}
+              <input type="date" required value=${d.date} onInput=${(e) => patch({ date: e.target.value, ...(isISO(e.target.value) ? { sem: semesterOf(e.target.value) } : {}) })} />
+            </label>
+            ${d.repeat ? html`
+              <label class="field">結束日期<input type="date" required min=${d.date} value=${d.until || ''} onInput=${(e) => patch({ until: e.target.value })} /></label>
+              <section class="periods">
+                <div class="line"><h4>服務時段</h4>
+                  <button type="button" class="soft" onClick=${() => { const last = slots.at(-1); const free = WORKDAYS.find((w) => !slots.some((s) => slotDays(s).includes(w))) || (PICK_DAYS.includes(last.weekday) ? last.weekday : 1); patch({ slots: [...slots, { weekday: free, start: last.end || last.start, end: '' }] }); }}><${Icon} n="plus" s=${1} />新增時段</button>
+                  <small>「每天」為週一至週五。</small>
+                </div>
+                ${slots.map((s, i) => html`
+                  <div class="period" key=${i}>
+                    <label class="field">服務星期
+                      <${Select} label="服務星期" value=${PICK_DAYS.includes(s.weekday) ? s.weekday : ''} onPick=${(v) => setSlot(i, { weekday: +v })}>
+                        ${!PICK_DAYS.includes(s.weekday) && html`<option value="" disabled>原紀錄 · ${showDay(s)}</option>`}
+                        ${PICK_DAYS.map((w) => html`<option key=${w} value=${w}>${w === EVERYDAY ? '每天' : '每週' + WEEK[w]}</option>`)}
+                      <//>
+                    </label>
+                    <${Clock} label="開始時間" value=${s.start} onPick=${(v) => setSlot(i, { start: v })} />
+                    <${Clock} label="結束時間" optional value=${s.end} onPick=${(v) => setSlot(i, { end: v })} />
+                    ${slots.length > 1 && html`<${DeleteButton} aria-label=${'移除時段 ' + (i + 1)} title="移除時段" onClick=${() => patch({ slots: slots.filter((_, n) => n !== i) })} />`}
+                  </div>`)}
+                <${ExclusionBox} row=${d} ctx=${ctx} patch=${patch} adding=${adding} />
+              </section>`
+            : html`
+              <${Clock} label="開始時間" value=${d.start} onPick=${(v) => patch({ start: v })} />
+              <${Clock} label="結束時間" optional value=${d.end} onPick=${(v) => patch({ end: v })} />`}
+            <div class="people">
+              <div class="line"><h4>個案姓名或代碼 *</h4><button type="button" class="soft" onClick=${() => patch({ people: [...d.people, { name: '', cls: '' }] })}><${Icon} n="plus" s=${1} />增加個案</button></div>
+              ${d.people.map((p, i) => html`
+                <div class="client" key=${i}>
+                  <input aria-label=${'個案 ' + (i + 1)} list="people" maxlength="50" placeholder="輸入或選擇個案" autocomplete="off" value=${p.name} onInput=${(e) => setPerson(i, { name: e.target.value })} />
+                  <input aria-label=${'班級 ' + (i + 1)} maxlength="20" placeholder="班級" value=${p.cls} onInput=${(e) => setPerson(i, { cls: e.target.value })} />
+                  ${d.people.length > 1 && html`<${DeleteButton} aria-label=${'移除個案 ' + (i + 1)} title="移除此個案" onClick=${() => patch({ people: d.people.filter((_, n) => n !== i) })} />`}
+                </div>`)}
+              <datalist id="people">${names.map((n) => html`<option key=${n} value=${n}></option>`)}</datalist>
+              ${d.people.length > 1 && html`<small>共用一份歷程。個別匯出會隱藏其他人的姓名與班級，請避免在共用文字中寫入姓名。</small>`}
+            </div>
+            <label class="field teacher">服務教師<input maxlength="30" value=${d.teacher} onInput=${(e) => patch({ teacher: e.target.value })} /></label>
+          </div>
+          <${ServiceFields} row=${d} patch=${patch}>
+            ${html`<div ref=${bottom}>
+              ${stale && html`<div class="reloadBox" role="alert"><span>存放位置裡的紀錄已有新版本，請先重新載入。重新載入會保留表單內容。</span><button type="button" class="reload" onClick=${reload}><${Icon} n="reload" />重新載入最新資料</button></div>`}
+              ${review && html`<section class="review" role="alert">
+                <strong>${review.latest ? '同一筆紀錄已有新版本，請核對後選擇。' : '這筆紀錄已在別處刪除，您的輸入仍保留。'}</strong>
+                ${review.latest && html`<dl>${excelRow(review.latest, '', '', ctx).map((v, i) => html`<div key=${i}><dt>${CONFIG.excelColumns[i][0]}</dt><dd>${v === '' ? '—' : v}</dd></div>`)}</dl>`}
+                <div class="buttons">
+                  ${review.latest && html`<button type="button" onClick=${() => settle(true)}>改用最新版本（捨棄本頁輸入）</button>`}
+                  <button type="button" onClick=${() => settle(false)}>${review.latest ? '保留本頁內容' : '改為新增紀錄'}</button>
+                </div>
+              </section>`}
+              ${info && html`<p class="countHint" role="status">${info}</p>`}
+              ${msg && html`<p class="error" role="alert">${msg}</p>`}
+            </div>`}
+            ${html`<button type="button" onClick=${close}>取消</button><button type="submit" class="primary" disabled=${stale || !!review} onClick=${submit}><${Icon} n="check" />儲存紀錄</button>`}
+          <//>
+        </fieldset>
+      </form>
+    <//>`;
+}
+
+/* ---- 排除日期設定（整個學年度）---- */
+function YearSettings({ year, setting, calendars, busy, onSave, onBack }) {
+  const [auto, setAuto] = useState(setting?.auto !== false);
+  const [custom, setCustom] = useState({ ...setting?.custom });
+  const [added, setAdded] = useState({});
+  const [note, setNote] = useState(''), [msg, setMsg] = useState('');
+  const [form, setForm] = useState(null), [formMsg, setFormMsg] = useState('');
+  const file = useRef();
+  const years = calendarYears(year), from = years[0] + '-08-01', to = years[1] + '-07-31';
+  const known = { ...calendars, ...added };
+  async function importCsv(f) {
+    setNote(''); setMsg('');
+    if (!f) return;
+    try {
+      if (!f.size || f.size > 2e6 || !/\.csv$/i.test(f.name)) throw new Error('請選擇 2 MB 以內的官方 CSV 檔。');
+      const { year: y, days } = readCalendarCsv(decodeText(await f.arrayBuffer()));
+      if (!years.includes(y)) throw new Error('本學年度請匯入 ' + years.join(' 或 ') + ' 年的日曆表，這個檔案是 ' + y + ' 年。');
+      const old = known[y];
+      if (old && Object.keys(old).length === Object.keys(days).length && Object.keys(days).every((k) => old[k])) return setNote(y + ' 年日曆與現有資料相同，無須重複匯入。');
+      if (old && !await ask(y + ' 年已有假日資料。儲存後將更新使用此年度的定時服務統計，確定匯入？', { ok: '匯入' })) return;
+      setAdded({ ...added, [y]: days });
+      setNote(y + ' 年有 ' + Object.keys(days).length + ' 個平日放假日。按「儲存設定」套用。');
+    } catch (e) { setMsg(e.message || '無法讀取日曆，請重新選擇。'); }
+  }
+  function addDay(e) {
+    e.preventDefault();
+    if (!isISO(form.day) || form.day < from || form.day > to) return setFormMsg('請選擇本學年度內的日期。');
+    if (custom[form.day] !== undefined) return setFormMsg('這一天已新增。');
+    setCustom({ ...custom, [form.day]: form.note.trim() || '自訂排除日期' });
+    setForm(null); setFormMsg('');
+  }
+  return html`
+    <h3 class="line"><${Icon} n="calendar" />${year} 學年度</h3>
+    <div class="cols"><section>
+    <label class="repeat"><input type="checkbox" checked=${auto} onChange=${(e) => setAuto(e.target.checked)} />自動排除國定假日及補假</label>
+    <div class="calList">${years.map((y) => html`<span key=${y} class=${known[y] ? '' : 'miss'}>${y} 年（民國 ${y - 1911} 年）${added[y] ? '待儲存' : known[y] ? '已載入' : '尚未取得'}</span>`)}</div>
+    <details>
+      <summary>手動更新假日資料</summary>
+      <div class="line">
+        <a href="https://data.gov.tw/dataset/14718" target="_blank" rel="noopener noreferrer">下載官方日曆表<${Icon} n="external" s=${0.9} /></a>
+        <button type="button" class="soft" onClick=${() => file.current.click()}><${Icon} n="upload" s=${1} />匯入假日 CSV</button>
+        <input ref=${file} type="file" accept=".csv,text/csv" hidden onChange=${(e) => { const f = e.target.files[0]; e.target.value = ''; importCsv(f); }} />
+      </div>
+      <small>選擇單一年度的一般版 CSV，勿選 Google 行事曆專用版。</small>
+      ${note && html`<p role="status" class="good">${note}</p>`}
+      ${msg && html`<p role="alert" class="error">${msg}</p>`}
+    </details>
+    </section><section class="calCustom">
+      <h4>全學年度排除日期</h4>
+      <small>適用於本學年度所有定時服務，不影響單次服務。</small>
+      ${Object.keys(custom).sort().map((d) => html`<div class="exrow" key=${d}>${slash(d)}（${WEEK[weekdayOf(d)]}）<span>${custom[d]}</span><${DeleteButton} aria-label=${'移除 ' + d} title="移除排除日期" onClick=${() => { const next = { ...custom }; delete next[d]; setCustom(next); }} /></div>`)}
+      ${form ? html`
+        <form class="exrow exnew" novalidate>
+          <label class="field">排除日期<input type="date" min=${from} max=${to} value=${form.day} onInput=${(e) => { setForm({ ...form, day: e.target.value }); setFormMsg(''); }} /></label>
+          <label class="field">原因（選填）<input maxlength="40" placeholder="例如運動會補假" value=${form.note} onInput=${(e) => setForm({ ...form, note: e.target.value })} /></label>
+          <button type="button" onClick=${() => { setForm(null); setFormMsg(''); }}>取消新增</button>
+          <button type="submit" onClick=${addDay}>加入</button>
+        </form>
+        ${formMsg && html`<p class="error" role="alert">${formMsg}</p>`}`
+      : html`<button type="button" class="soft" onClick=${() => setForm({ day: '', note: '' })}><${Icon} n="plus" s=${1} />新增全學年度排除日期</button>`}
+    </section></div>
+    <div class="buttons">
+      <button type="button" onClick=${onBack}>取消</button>
+      <button type="button" class="primary" disabled=${!!form || !!busy} onClick=${() => onSave({ auto, custom }, added)}>儲存設定</button>
+    </div>`;
+}
+
+/* ---- 合併匯入 ---- */
+function MergePanel({ db, src, ctx, busy, onApply, onBack }) {
+  const plan = useMemo(() => compareImport(db, src), [db, src]);
+  const [pick, setPick] = useState({});
+  const { fresh, conflicts, skipped } = plan;
+  const plus = fresh.length + conflicts.filter((c, i) => pick[i] === 'both').length;
+  const swap = conflicts.filter((c, i) => pick[i] === 'replace').length;
+  const title = (row) => row.date + '　' + peopleText(row, '', 'name').replaceAll('\n', '、');
+  return html`
+    <p>只會覆蓋您逐筆指定的紀錄，儲存前會先建立安全備份。來源檔的回收桶不會匯入，既有學年度沿用目前的設定。</p>
+    <p class="countHint">新增 ${fresh.length} 筆　略過重複 ${skipped} 筆　需確認 ${conflicts.length} 筆</p>
+    ${fresh.length > 0 && html`<details><summary>檢視新增清單</summary>${fresh.map((r) => html`<p key=${r.id}>${title(r)}　${kindsText(r).replaceAll('\n', '、')}</p>`)}</details>`}
+    ${conflicts.map(({ row, old, inBin }, i) => {
+      const a = old ? excelRow(old, '', '', ctx) : [], b = excelRow(row, '', '', ctx);
+      const option = (value, text) => html`<label><input type="radio" name=${'pick' + i} checked=${pick[i] === value} onChange=${() => setPick({ ...pick, [i]: value })} />${text}</label>`;
+      return html`<fieldset class="conflict" key=${row.id}>
+        <legend>${title(row)}　${inBin ? '與回收桶裡的紀錄編號相同' : '同筆紀錄有不同版本'}</legend>
+        ${b.map((v, n) => v !== a[n] && html`<p key=${n} class="pre"><strong>${CONFIG.excelColumns[n][0]}</strong><br />原有　${a[n] === '' || a[n] == null ? '—' : a[n]}<br />匯入　${v === '' ? '—' : v}</p>`)}
+        ${exclusionText(row) !== exclusionText(old || {}) && html`<p class="pre"><strong>本筆排除日期</strong><br />原有　${exclusionText(old || {}) || '無'}<br />匯入　${exclusionText(row) || '無'}</p>`}
+        ${option('both', '保留兩版，匯入為獨立紀錄並另計次數')}
+        ${option('skip', '只保留原有資料，略過這筆')}
+        ${!inBin && option('replace', '以匯入版本覆蓋原紀錄（不另計次數）')}
+      </fieldset>`;
+    })}
+    <div class="buttons">
+      <button type="button" disabled=${!!busy} onClick=${onBack}>返回</button>
+      <button type="button" class="primary" disabled=${!!busy || (!plus && !swap) || conflicts.some((c, i) => !pick[i])} onClick=${() => onApply(applyImport(db, src, plan, pick))}>確認新增 ${plus} 筆${swap ? '、覆蓋 ' + swap + ' 筆' : ''}</button>
+    </div>`;
+}
+
+/* ==========================================================================
+   主畫面
+   ========================================================================== */
+// 內建資料沒有的年度，自動補抓公開的假日日曆，記在這台電腦（只有假日，沒有紀錄內容）
+const NO_CALENDARS = {};
+function usePublicCalendars(db) {
+  const [saved, setSaved] = useState(null);          // null：還沒讀完這台電腦記住的資料
+  useEffect(() => { getMeta('calendars').then((c) => setSaved(isObj(c) ? c : NO_CALENDARS)); }, []);
+  const lack = saved ? [...new Set(db.years.filter((y) => yearSetting(db, y).auto).flatMap(calendarYears))]
+    .filter((y) => y >= 2017 && y <= new Date().getFullYear() + 1 && !HOLIDAYS[y] && !db.calendars?.[y] && !saved[y]).join(',') : '';
+  useEffect(() => {
+    if (!lack) return;
+    let on = true;
+    (async () => {
+      for (const y of lack.split(',').map(Number)) {
+        try {
+          const days = await fetchCalendar(y);
+          if (on) setSaved((old) => { const next = { ...old, [y]: days }; setMeta('calendars', next); return next; });
+        } catch { /* 還沒公布或沒有網路：畫面會提示缺哪一年 */ }
+      }
+    })();
+    return () => { on = false; };
+  }, [lack]);
+  return saved || NO_CALENDARS;
+}
+
+function newDraft({ db, year, semester, kind, person }) {
+  const now = nowTaipei();
+  const y = year || db.years[0];
+  let date = moveToYear(now.slice(0, 10), y);
+  if (semester && semester !== semesterOf(date)) date = semester === '1' ? y + 1911 + '-08-01' : y + 1912 + '-02-01';
+  return {
+    year: y, sem: semesterOf(date), date, start: now.slice(11, 16), end: '',
+    people: [{ name: person || '', cls: '' }],
+    kind: kind === '' ? CONFIG.defaultKind : +kind, items: [], scene: '', extra: '', note: '',
+    teacher: db.rows.at(-1)?.teacher || '',
+  };
+}
+
+function Main({ session, onPickFolder, onLeave, onLocalMerged }) {
+  const { store } = session;
+  const inFolder = store.kind === 'folder';
+  const [db, setDb] = useState(session.first.data);
+  const [warning, setWarning] = useState([session.warning, session.first.warning].filter(Boolean).join('　'));
+  const [year, setYear] = useState(() => (db.years.includes(thisYear()) ? thisYear() : db.years[0]));     // 0＝全部學年度
+  const [semester, setSemester] = useState('');
+  const [kind, setKind] = useState('');
+  const [query, setQuery] = useState('');
+  const [person, setPerson] = useState('');          // 點選個案後的精確篩選
+  const [sort, setSort] = useState('manual');
+  const [dlg, setDlg] = useState(session.mergeFrom ? { name: 'merge', src: session.mergeFrom, local: true } : null);
+  const [msg, setMsg] = useState(''), [info, setInfo] = useState(session.info || '');
+  const [busy, setBusy] = useState('');
+  const [stale, setStale] = useState(false);
+  const [unsure, setUnsure] = useState(false);       // 上次存檔沒有成功
+  const [backedUp, setBackedUp] = useState(false);
+  const working = useRef(false), dragging = useRef(''), [over, setOver] = useState('');
+  const pub = usePublicCalendars(db);
+  const ctx = useMemo(() => ({ settings: db.settings, calendars: { ...pub, ...HOLIDAYS, ...db.calendars }, memo: new WeakMap() }), [db, pub]);
+  const ready = !busy && !stale;
+  const canUseFolder = canPickFolder && store.kind !== 'memory';
+  useLeaveWarning(!!busy);
+
+  const open = (name, more = {}) => { setMsg(''); setInfo(''); setDlg({ name, ...more }); };
+  const close = () => { if (!busy) { setMsg(''); setDlg(null); } };
+  const clearFilters = () => { setSemester(''); setKind(''); setQuery(''); setPerson(''); };
+  const goYear = (y) => { setYear(y); clearFilters(); };
+  const pickPerson = (name) => { clearFilters(); setYear(0); setPerson(name); setQuery(name); };
+
+  /* ---- 篩選與統計 ---- */
+  const rows = useMemo(() => sortRows(db.rows.filter((r) => (!year || r.year === year) && tally(r, semester, ctx).raw > 0 && (kind === '' || hasKind(r, +kind)) && matchPerson(r, query, person)), sort, person), [db, ctx, year, semester, kind, query, person, sort]);
+  const total = useMemo(() => {
+    const names = new Set();
+    let count = 0, minutes = 0;
+    for (const r of rows) { const t = tally(r, semester, ctx); count += t.count; minutes += t.minutes; if (t.count) peopleIn(r, person).forEach((p) => names.add(p.name)); }
+    return { count, minutes, people: names.size };
+  }, [rows]);
+  const names = useMemo(() => [...new Set(db.rows.flatMap((r) => peopleOf(r).map((p) => p.name)))].sort((a, b) => a.localeCompare(b, 'zh-TW')), [db]);
+  const lack = [...new Set((year ? [year] : db.years).filter((y) => yearSetting(ctx, y).auto).flatMap(calendarYears))].filter((y) => !ctx.calendars[y]);
+  const filtered = !!(query || semester || kind !== '');
+  const scopeText = (year ? year + ' 學年度' : '全部學年度') + (semester ? '　第 ' + semester + ' 學期' : '') + (person ? '　' + person : query ? '　搜尋「' + query + '」' : '') + (kind !== '' ? '　' + kindName(+kind) : '');
+
+  /* ---- 存檔 ---- */
+  // 成功回傳空字串，失敗回傳要顯示的說明
+  async function commit(next, { mode = 'normal', done } = {}) {
+    if (working.current || !ready) return '正在處理上一個動作，請稍候再按一次。';
+    try { next = checkDb(next); } catch { return '資料檢查失敗，請確認日期、時段及個案資訊。'; }
+    working.current = true;
+    setMsg(''); setInfo(''); setBusy('儲存中…');
+    try {
+      await store.save(next, mode, setBusy);
+      setDb(next); setDlg(null); setUnsure(false); setBackedUp(true);
+      done?.();
+      return '';
+    } catch (e) {
+      if (e instanceof NewerVersion) setStale(true);
+      setUnsure(true); setBackedUp(false);
+      return '尚未存檔。' + friendly(e);
+    } finally { working.current = false; setBusy(''); }
+  }
+  const commitHere = async (next, options) => setMsg(await commit(next, options));
+
+  async function reload() {
+    if (working.current) return { problem: '正在處理上一個動作，請稍候。' };
+    working.current = true;
+    setBusy('正在重新載入最新資料…');
+    try {
+      const got = await store.load();
+      setDb(got.data); setWarning(got.warning); setStale(false); setUnsure(false);
+      if (year && !got.data.years.includes(year)) goYear(got.data.years[0]);
+      return { db: got.data };
+    } catch (e) { return { problem: '未能重新載入，原有內容已保留。' + friendly(e) }; } finally { working.current = false; setBusy(''); }
+  }
+  async function reloadHere() {
+    setMsg(''); setInfo('');
+    const { problem } = await reload();
+    if (problem) setMsg(problem); else { setDlg(null); setInfo('已載入最新資料，請核對後再操作。'); }
+  }
+  // 執行一件要等的事（寫檔、讀檔），統一處理忙碌與錯誤
+  async function task(text, work) {
+    if (working.current) return;
+    working.current = true; setBusy(text); setMsg(''); setInfo('');
+    try { await work(); } catch (e) { setMsg(friendly(e)); } finally { working.current = false; setBusy(''); }
+  }
+
+  /* ---- 紀錄：新增、複製、刪除、排序 ---- */
+  function copyRow(row) {
+    const date = !row.repeat && schoolYearOf(today()) === row.year ? today() : row.date;
+    open('edit', { copying: true, row: { ...row, id: undefined, exclusions: undefined, people: peopleOf(row), date, sem: semesterOf(date), note: '' } });
+  }
+  const saveRow = (row, isNew) => commit({ ...db, rows: isNew && !db.rows.some((r) => r.id === row.id) ? [...db.rows, row] : db.rows.map((r) => (r.id === row.id ? row : r)) }, {
+    done() {                                       // 存好的紀錄如果被目前的篩選擋住，就把那個篩選拿掉
+      if (year && year !== row.year) setYear(row.year);
+      if (semester && !tally(row, semester, ctx).raw) setSemester('');
+      if (kind !== '' && !hasKind(row, +kind)) setKind('');
+      if (!matchPerson(row, query, person)) { setQuery(''); setPerson(''); }
+    },
+  });
+  const binItem = (year, rows, group) => ({ id: crypto.randomUUID(), at: Date.now(), group, year, rows, index: db.rows.findIndex((r) => r.id === rows[0]?.id) });
+  const removeRow = (row) => commitHere({ ...db, rows: db.rows.filter((r) => r.id !== row.id), trash: [binItem(row.year, [row], false), ...db.trash] });
+  const removeYear = (y) => {
+    const years = db.years.filter((x) => x !== y);
+    return commitHere({ ...db, years, rows: db.rows.filter((r) => r.year !== y), trash: [binItem(y, db.rows.filter((r) => r.year === y), true), ...db.trash] }, { mode: 'deleteYear', done: () => goYear(years[0]) });
+  };
+  function unbin(item) {
+    const next = [...db.rows];
+    next.splice(item.index < 0 ? next.length : item.index, 0, ...item.rows);
+    return commitHere({ ...db, rows: next, years: [...new Set([...db.years, item.year])].sort((a, b) => b - a), trash: db.trash.filter((t) => t.id !== item.id) }, { done: () => goYear(item.year) });
+  }
+  const reorder = (from, to) => { const next = from && to && sort === 'manual' && moveRow(db.rows, from, to); if (next) commitHere({ ...db, rows: next }); };
+  const rowUnder = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest('tr[data-row]')?.dataset.row || '';
+
+  /* ---- 匯出 ---- */
+  const excel = () => makeExcel(rows.map((r) => excelRow(r, person, semester, ctx)));
+  const fileHead = () => '間接服務紀錄_' + (year ? year + '學年度' : '全部學年度') + (person ? '_' + person.replace(/[\\/:*?"<>|]/g, '') : '') + '_' + stamp();
+  function printNow() {
+    setDlg(null);
+    const old = document.title;
+    document.title = fileHead();                   // 另存 PDF 時的預設檔名
+    addEventListener('afterprint', () => { document.title = old; }, { once: true });
+    setTimeout(() => window.print(), 200);
+  }
+
+  const place = inFolder ? '資料夾「' + store.name + '」' : store.kind === 'browser' ? '這台電腦的瀏覽器' : '預覽模式';
+  const status = busy || (stale ? '已有新版本' : unsure ? '尚未確認存檔' : inFolder ? '已存入資料夾' : store.kind === 'browser' ? '已存在這台電腦' : '預覽中，不會存檔');
+  const shared = { db, ctx, busy, ready, store, commit: commitHere, open, close, task, setMsg };
+
+  return html`
+    <div class="app">
+      <header><div class="wrap line between">
+        <div class="brand"><i><${Icon} n="bookCheck" s=${1.5} /></i><strong>${CONFIG.siteName}</strong><small>${CONFIG.edition}</small></div>
+        <div class="line place">
+          <span role="status" class=${'sync' + (stale || unsure || store.kind === 'memory' ? ' caution' : '')}><${Icon} n=${inFolder ? 'folderCheck' : 'monitor'} />${status}</span>
+          <button type="button" title="查看或更換存放位置" disabled=${!!busy} onClick=${() => open('place')}><${Icon} n=${inFolder ? 'folder' : 'monitor'} s=${1.1} /><span class="cut">存放位置：${inFolder ? store.name : store.kind === 'browser' ? '這台電腦的瀏覽器' : '預覽模式'}</span><${Icon} n="down" s=${1} /></button>
+        </div>
+      </div></header>
+      <main class="wrap">
+        ${store.kind === 'memory' && html`<p class="banner caution">這是預覽畫面，輸入的內容不會保存。請改用電腦版的 Chrome 或 Edge 開啟這個網頁或檔案。</p>`}
+        ${store.kind === 'browser' && html`<div class="banner soft line between"><span>紀錄目前只存在這台電腦的瀏覽器，清除瀏覽資料就會消失。建議改存到雲端硬碟資料夾，換電腦也能接著用。</span>${canUseFolder && html`<button type="button" disabled=${!!busy} onClick=${onPickFolder}><${Icon} n="folder" s=${1.1} />改存到資料夾</button>`}</div>`}
+        ${warning && html`<p class="banner caution" role="alert">${warning}</p>`}
+        ${stale && !dlg && html`<div class="reloadBox" role="alert"><span>存放位置裡的紀錄已有新版本，請先重新載入。</span><button type="button" class="reload" disabled=${!!busy} onClick=${reloadHere}><${Icon} n="reload" />重新載入最新資料</button></div>`}
+        ${info && !dlg && html`<p class="refreshLine" role="status">${info}</p>`}
+        <div class="line between title">
+          <h1>${CONFIG.pageTitle}</h1>
+          <div class="line actions">
+            <button type="button" class="reload" disabled=${!!busy} onClick=${reloadHere}><${Icon} n="reload" s=${1.1} />重新載入最新資料</button>
+            <button type="button" disabled=${!ready} onClick=${() => open('backup')}><${Icon} n="archive" />備份與還原</button>
+            <button type="button" class="primary" disabled=${!ready} onClick=${() => open('edit', { row: newDraft({ db, year, semester, kind, person }) })}><${Icon} n="plus" s=${1.4} />新增紀錄</button>
+          </div>
+        </div>
+        <nav>
+          ${[...db.years, 0].map((y) => html`<button type="button" key=${y} class=${year === y ? 'on' : ''} aria-current=${year === y ? 'true' : null} onClick=${() => goYear(y)}>${y ? y + ' 學年度' : '全部學年度'}</button>`)}
+          <button type="button" class="manage" disabled=${!ready} onClick=${() => open('years')}><${Icon} n="sliders" s=${1.1} />管理學年度</button>
+        </nav>
+        <section class="stats">
+          ${[['clipboardList', '服務次數', total.count, '次'], ['users', '服務個案', total.people, '人'], ['clock', '服務時間', total.minutes, '分鐘']].map(([icon, label, n, unit]) => html`<div key=${label} title=${unit === '分鐘' ? '僅計算有填寫結束時間的紀錄' : null}><i><${Icon} n=${icon} s=${1.6} /></i><div>${label}<b>${n.toLocaleString()}<small>${unit}</small></b></div></div>`)}
+        </section>
+        ${lack.length > 0 && html`<div class="countHint" role="status">尚缺 ${lack.join('、')} 年假日，該年可能多計。請至「管理學年度」補入。</div>`}
+        ${rows.some((r) => r.repeat) && html`<div class="countHint"><${Icon} n="repeat" />定時服務已套用排除日期，包含排定的未來時段。</div>`}
+        <section class="panel">
+          <div class="tools">
+            <div class="search"><${Icon} n="search" />
+              <input placeholder="搜尋個案姓名或代碼" aria-label="搜尋個案" value=${query} onInput=${(e) => { setQuery(e.target.value); setPerson(''); }} />
+              ${query && html`<button type="button" class="plain" aria-label="清除搜尋" onClick=${() => { setQuery(''); setPerson(''); }}><${Icon} n="x" /></button>`}
+            </div>
+            <${Select} label="學期" value=${semester} onPick=${setSemester}><option value="">全部學期</option><option value="1">第 1 學期</option><option value="2">第 2 學期</option><//>
+            <${Select} label="服務項目" value=${kind} onPick=${setKind}><option value="">全部服務項目</option>${CONFIG.kinds.map((k, i) => html`<option key=${i} value=${i}>${k.name}</option>`)}<//>
+            <${Select} label="排序方式" value=${sort} onPick=${setSort}><option value="manual">手動排序</option><option value="desc">日期由新到舊</option><option value="asc">日期由舊到新</option><option value="class">班級與姓名</option><//>
+            <button type="button" class="primary export" disabled=${!rows.length || !!busy} onClick=${() => open('export')}><${Icon} n="download" />匯出紀錄</button>
+          </div>
+          ${query && html`<div class="matches">${person ? '已精確篩選個案，可匯出目前結果' : html`點選個案即可查閱全部學年度${names.filter((n) => n.toLowerCase().includes(query.trim().toLowerCase())).map((n) => html`<button type="button" key=${n} onClick=${() => pickPerson(n)}>${n}</button>`)}`}</div>`}
+          ${msg && !dlg && html`<p class="error" role="alert">${msg}</p>`}
+          ${person && rows.some((r) => peopleOf(r).length > 1) && html`<p class="sharedInfo">多人紀錄僅顯示此個案。編輯或刪除會影響所有參與者，個別匯出仍會保留共用歷程。</p>`}
+          <div class="scroll"><table>
+            <thead><tr>${['排序', '日期／時間', '班級／個案', '服務項目', '情境與具體作法', '服務歷程', '操作'].map((h) => html`<th key=${h}>${h}</th>`)}</tr></thead>
+            <tbody>${rows.map((row, i) => {
+              const t = tally(row, semester, ctx);
+              return html`<tr key=${row.id} data-row=${row.id} class=${over === row.id ? 'drop' : ''}>
+                <td><button type="button" class="handle" title="拖曳排序，或使用上下方向鍵" aria-label="調整順序" disabled=${!ready || sort !== 'manual'}
+                  onKeyDown=${(e) => { const step = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (step) { e.preventDefault(); reorder(row.id, rows[i + step]?.id); } }}
+                  onPointerDown=${(e) => { e.currentTarget.setPointerCapture(e.pointerId); dragging.current = row.id; }}
+                  onPointerMove=${(e) => { if (dragging.current) setOver(rowUnder(e)); }}
+                  onPointerCancel=${() => { dragging.current = ''; setOver(''); }}
+                  onPointerUp=${(e) => { const from = dragging.current; dragging.current = ''; setOver(''); reorder(from, rowUnder(e)); }}><${Icon} n="grip" s=${1.3} /></button></td>
+                <td>${row.repeat ? html`${slotsOf(row).map((s, n) => html`<div class="timeRow" key=${n}><strong>${showDay(s)}</strong><small>${showSlot(s)}</small></div>`)}<small>${rangeText(row)}</small><small>共 ${t.count} 次・${t.minutes} 分鐘</small>` : html`${slash(row.date)}<small>${showSlot(row)}</small>`}</td>
+                <td>${peopleIn(row, person).map((p) => html`<div key=${p.name}><button type="button" class="name" onClick=${() => pickPerson(p.name)}>${p.name}</button><small>${p.cls}</small></div>`)}${person && peopleOf(row).length > 1 && html`<small>多人服務</small>`}</td>
+                <td>${filledServices(row).map((s) => html`<div key=${s.kind}><span class=${'tag t' + s.kind}>${kindName(s.kind)}</span></div>`)}</td>
+                <td>${filledServices(row).map((s) => html`<div key=${s.kind}>${s.scene && html`<small>${s.scene}</small>`}${methodTexts(s).join('、')}</div>`)}</td>
+                <td class="pre">${row.note || '—'}<small>${row.teacher}</small></td>
+                <td><div class="ops">
+                  <button type="button" class="plain" title="編輯紀錄" aria-label="編輯紀錄" disabled=${!ready} onClick=${() => open('edit', { row: { ...row, people: peopleOf(row) } })}><${Icon} n="pen" /></button>
+                  <button type="button" class="plain" title="快速複製" aria-label="快速複製" disabled=${!ready} onClick=${() => copyRow(row)}><${Icon} n="copy" /></button>
+                  <${DeleteButton} title="刪除紀錄" aria-label="刪除紀錄" disabled=${!ready} onClick=${() => open('delete', { row })} />
+                </div></td>
+              </tr>`;
+            })}</tbody>
+          </table></div>
+          ${!rows.length && html`<div class="empty">
+            <i><${Icon} n="clipboardCheck" s=${3.6} /></i>
+            <h3>${filtered ? '查無符合的紀錄' : '尚無服務紀錄'}</h3>
+            ${filtered ? html`<button type="button" onClick=${clearFilters}>清除篩選條件</button>` : html`<span>點選「新增紀錄」，開始記錄${year ? ' ' + year + ' 學年度的' : ''}間接服務。</span>`}
+          </div>`}
+          <footer><span>共 ${rows.length} 筆紀錄　${total.count} 次服務</span><span class="line"><${Icon} n="grip" s=${1} />${sort === 'manual' ? '拖曳左側把手可調整順序' : '切回手動排序即可拖曳'}</span></footer>
+        </section>
+        <p class="hint"><${Icon} n="lock" s=${1} />${place} · 建議使用個案代碼，避免在歷程中填入真實姓名。${backedUp && html`<span>自動備份已更新</span>`}<button type="button" class="link" onClick=${() => open('help')}>使用說明</button></p>
+      </main>
+    </div>
+    <${PrintSheet} rows=${rows} person=${person} semester=${semester} ctx=${ctx} head=${scopeText + '　共 ' + rows.length + ' 筆　' + total.count + ' 次服務　合計 ' + total.minutes + ' 分鐘（僅計起訖完整者）'} />
+    ${dlg?.name === 'edit' && html`<${EditDialog} first=${dlg.row} copying=${dlg.copying} db=${db} ctx=${ctx} busy=${busy} stale=${stale} onSave=${saveRow} onReload=${reload} onClose=${close} />`}
+    ${dlg?.name === 'delete' && html`<${Dialog} title="刪除紀錄" busy=${busy} onClose=${close}>
+      <p>確定刪除 ${slash(dlg.row.date)}「${peopleText(dlg.row, '', 'name').replaceAll('\n', '、')}」的${kindsText(dlg.row).replaceAll('\n', '、')}紀錄嗎？整筆服務及所有參與個案會一起移至回收桶，${CONFIG.trashDays} 天內可還原。</p>
+      ${msg && html`<p class="error" role="alert">${msg}</p>`}
+      <div class="buttons"><button type="button" disabled=${!!busy} onClick=${close}>取消</button><button type="button" class="danger" disabled=${!ready} onClick=${() => removeRow(dlg.row)}>移至回收桶</button></div>
+    <//>`}
+    ${dlg?.name === 'years' && html`<${YearsDialog} ...${shared} msg=${msg} goYear=${goYear} onDrop=${removeYear} />`}
+    ${dlg?.name === 'settings' && html`<${Dialog} wide title="排除日期設定" busy=${busy} onClose=${close}>
+      <${YearSettings} year=${dlg.year} setting=${db.settings?.[dlg.year]} calendars=${ctx.calendars} busy=${busy} onBack=${() => open('years')}
+        onSave=${(setting, added) => commitHere({ ...db, settings: { ...db.settings, [dlg.year]: setting }, calendars: { ...db.calendars, ...added } }, { mode: 'settings', done: () => setInfo('已更新排除日期與統計。') })} />
+      ${msg && html`<p class="error" role="alert">${msg}</p>`}
+    <//>`}
+    ${dlg?.name === 'export' && html`<${Dialog} title="匯出紀錄" busy=${busy} onClose=${close}>
+      <${ExportPanel} ...${shared} scope=${scopeText + '　共 ' + rows.length + ' 筆'} loose=${query && !person} year=${year} excel=${excel} fileHead=${fileHead} onPrint=${printNow} />
+      ${msg && html`<p class="error" role="alert">${msg}</p>`}
+    <//>`}
+    ${dlg?.name === 'backup' && html`<${Dialog} wide title="備份與還原" busy=${busy} onClose=${close}>
+      <${BackupPanel} ...${shared} year=${year} pub=${pub} onUnbin=${unbin} />
+      ${msg && html`<p class="error" role="alert">${msg}</p>`}
+    <//>`}
+    ${dlg?.name === 'restore' && html`<${Dialog} title="確認還原備份" busy=${busy} onClose=${close}>
+      <${RestorePanel} ...${shared} src=${dlg.src} single=${dlg.single} onDone=${(y) => { goYear(y); setSort('manual'); setInfo('已還原備份。'); }} />
+      ${msg && html`<p class="error" role="alert">${msg}</p>`}
+    <//>`}
+    ${dlg?.name === 'merge' && html`<${Dialog} wide title="合併匯入預覽" busy=${busy} onClose=${close}>
+      ${dlg.local && html`<p class="countHint">這台電腦的瀏覽器裡還有之前的紀錄，核對後可以併入資料夾。</p>`}
+      <${MergePanel} db=${db} src=${dlg.src} ctx=${ctx} busy=${busy} onBack=${() => (dlg.local ? close() : open('backup'))}
+        onApply=${(r) => commitHere(r.db, { mode: 'merge', done: () => { if (dlg.local) onLocalMerged(); goYear(0); setInfo('已新增 ' + r.added + ' 筆、覆蓋 ' + r.replaced + ' 筆紀錄。'); } })} />
+      ${msg && html`<p class="error" role="alert">${msg}</p>`}
+    <//>`}
+    ${dlg?.name === 'place' && html`<${Dialog} title="存放位置" busy=${busy} onClose=${close}>
+      <p class="where"><${Icon} n=${inFolder ? 'folder' : 'monitor'} s=${1.4} />${inFolder ? store.name : store.kind === 'browser' ? '這台電腦的瀏覽器' : '預覽模式（不會存檔）'}</p>
+      ${inFolder ? html`<p>可以換到任何資料夾，紀錄檔、備份和匯出檔案會一起搬過去。</p>
+          <p>資料夾裡有紀錄檔「${DB_FILE}」，以及各學年度的「${AUTO_DIR}」「${MANUAL_DIR}」「${EXPORT_DIR}」。請用這個工具編輯紀錄，避免直接修改這些檔案。</p>
+          <p>在共用電腦上用完後，請按「結束使用」，下一位使用者就不會直接看到資料夾捷徑。</p>
+          <small>瀏覽器只提供資料夾名稱，所以這裡看不到完整路徑。</small>`
+        : html`<p>改存到雲端硬碟裡的資料夾後，會自動備份，換電腦也能接著用。目前的紀錄會一起搬過去。</p>`}
+      ${!canPickFolder && html`<p class="error">這個瀏覽器不能直接存到資料夾，請改用電腦版的 Chrome 或 Edge。</p>`}
+      <div class="buttons">
+        ${store.kind !== 'memory' && html`<button type="button" onClick=${onLeave}>${inFolder ? '結束使用' : '回到選擇畫面'}</button>`}
+        ${canUseFolder && html`<button type="button" class="primary" onClick=${() => { close(); onPickFolder(); }}><${Icon} n="folder" />${inFolder ? '更換存放位置' : '改存到資料夾'}</button>`}
+      </div>
+    <//>`}
+    ${dlg?.name === 'help' && html`<${HelpDialog} onClose=${close} />`}`;
+}
+
+/* ---- 列印／PDF 用的表格（平常隱藏）---- */
+function PrintSheet({ rows, person, semester, ctx, head }) {
+  const body = useMemo(() => rows.map((r) => html`<tr key=${r.id}>${printRow(r, person, semester, ctx).map((v, i) => html`<td key=${i}>${v}</td>`)}</tr>`), [rows, person, semester, ctx]);
+  return html`<article>
+    <h2>${CONFIG.reportTitle}</h2>
+    <p>${head}</p>
+    <table><colgroup>${CONFIG.printColumns.map((c) => html`<col key=${c[0]} style=${{ width: c[1] + '%' }} />`)}</colgroup>
+      <thead><tr>${CONFIG.printColumns.map((c) => html`<th key=${c[0]}>${c[0]}</th>`)}</tr></thead><tbody>${body}</tbody></table>
+  </article>`;
+}
+
+/* ---- 管理學年度 ---- */
+function YearsDialog({ db, busy, ready, commit, open, close, msg, setMsg, goYear, onDrop }) {
+  const [value, setValue] = useState(String(Math.max(...db.years) + 1));
+  const [dropping, setDropping] = useState(0), [typed, setTyped] = useState('');
+  const n = (y) => db.rows.filter((r) => r.year === y).length;
+  if (dropping) return html`<${Dialog} key="drop" title="刪除學年度" busy=${busy} onClose=${close}>
+    <p>將移至回收桶，保留 ${CONFIG.trashDays} 天。範圍為 ${dropping} 學年度的全部 ${n(dropping)} 筆紀錄。輸入「${dropping}」確認。</p>
+    <input aria-label="輸入學年度確認" inputmode="numeric" value=${typed} onInput=${(e) => setTyped(e.target.value)} />
+    ${msg && html`<p class="error" role="alert">${msg}</p>`}
+    <div class="buttons"><button type="button" onClick=${() => setDropping(0)}>取消</button><button type="button" class="danger" disabled=${!ready || typed.trim() !== String(dropping)} onClick=${() => onDrop(dropping)}>移至回收桶</button></div>
+  <//>`;
+  const add = (e) => {
+    e.preventDefault();
+    const y = +value;
+    if (!Number.isInteger(y) || y < 1 || y > 999) return setMsg('請輸入民國學年度，例如 116。');
+    if (db.years.includes(y)) return setMsg('學年度已存在。');
+    commit({ ...db, years: [...db.years, y].sort((a, b) => b - a) }, { done: () => goYear(y) });
+  };
+  return html`<${Dialog} key="list" wide title="管理學年度" busy=${busy} onClose=${close}>
+    <form class="line yearAdd" novalidate><input aria-label="學年度" type="number" min="1" max="999" value=${value} onInput=${(e) => setValue(e.target.value)} /><button type="submit" class="primary" disabled=${!ready} onClick=${add}><${Icon} n="plus" />新增學年度</button></form>
+    ${db.years.map((y) => html`<div class="yearRow" key=${y}><span>${y} 學年度　共 ${n(y)} 筆</span>
+      <button type="button" class="soft" disabled=${!ready} onClick=${() => open('settings', { year: y })}><${Icon} n="calendar" s=${1.1} />排除日期</button>
+      <${DeleteButton} disabled=${!ready || db.years.length === 1} onClick=${() => { setMsg(''); setTyped(''); setDropping(y); }}>刪除<//></div>`)}
+    <small>至少保留一個學年度。</small>
+    ${msg && html`<p class="error" role="alert">${msg}</p>`}
+  <//>`;
+}
+
+const YearPicker = ({ db, label, value, onPick, all }) => html`<label class="destination">${label}<${Select} label=${label} value=${value} onPick=${(v) => onPick(+v)}>${all && html`<option value="0">全部學年度</option>`}${db.years.map((y) => html`<option key=${y} value=${y}>${y} 學年度</option>`)}<//></label>`;
+
+/* ---- 匯出 ---- */
+function ExportPanel({ db, store, busy, task, close, year, scope, loose, excel, fileHead, onPrint }) {
+  const [target, setTarget] = useState(year || db.years[0]);
+  const [saved, setSaved] = useState('');
+  return html`
+    <p><strong>${scope}</strong></p>
+    ${loose && html`<p class="error">目前為關鍵字搜尋，可能包含多位個案。若要匯出特定個案，請先點選個案姓名或代碼。</p>`}
+    <h4>Excel</h4>
+    <div class="line wrapLine">
+      <button type="button" class="primary" onClick=${() => { download(fileHead() + '.xlsx', excel(), XLSX_TYPE); close(); }}><${Icon} n="sheet" />下載 Excel</button>
+      ${store.kind === 'folder' && html`<button type="button" disabled=${!!busy} onClick=${() => task('寫入資料夾…', async () => setSaved(await store.put(target, EXPORT_DIR, fileHead() + '.xlsx', excel())))}>Excel 存入資料夾</button><${YearPicker} db=${db} label="存到" value=${target} onPick=${setTarget} />`}
+    </div>
+    ${saved && html`<p class="good" role="status">已存到：${saved}</p>`}
+    <h4>列印或 PDF</h4>
+    <p>請使用已安裝標楷體的電腦。列印時關閉「頁首及頁尾」，目的地選「另存為 PDF」${store.kind === 'folder' ? '，就可以直接存進資料夾裡的「' + EXPORT_DIR + '」' : ''}。</p>
+    <div class="line wrapLine"><button type="button" class="primary" onClick=${onPrint}><${Icon} n="printer" />列印／PDF</button></div>`;
+}
+
+/* ---- 備份與還原 ---- */
+function BackupPanel({ db, store, busy, ready, task, open, setMsg, year, pub, onUnbin }) {
+  const [scope, setScope] = useState(0);                       // 0＝全部學年度
+  const [target, setTarget] = useState(year || db.years[0]);
+  const [saved, setSaved] = useState('');
+  const [autoYear, setAutoYear] = useState(year || db.years[0]);
+  const [list, setList] = useState(null);
+  const [locked, setLocked] = useState(null);                  // 需要密碼的備份檔：{ box, merge }
+  const mergeFile = useRef(), restoreFile = useRef();
+  const autoYears = [...new Set([...db.years, ...db.trash.map((t) => t.year)])].sort((a, b) => b - a);
+  const json = () => {
+    const extra = Object.entries(pub).filter(([y]) => db.years.some((x) => calendarYears(x).includes(+y)));      // 自動下載的假日一起放進備份
+    const full = dropExpired(extra.length ? { ...db, calendars: { ...Object.fromEntries(extra), ...db.calendars } } : db);
+    return scope ? backupJson(onlyYear(full, scope), 'year') : backupJson(full, 'all');
+  };
+  const name = () => '特教服務紀錄站_' + (scope ? scope + '學年度' : '全部學年度') + '_' + stamp() + '.json';
+  function use(box, merge) {
+    const bad = '密碼或檔案格式錯誤，請選用本系統匯出的有效 JSON。現有資料未變更。';
+    if (box?.format !== FORMAT || !['all', 'year', undefined].includes(box.scope)) throw new Error(bad);
+    let data;
+    try { data = checkDb(box.data); } catch { throw new Error(bad); }
+    if (merge) return open('merge', { src: data });
+    open('restore', { src: data, single: box.scope === 'year' || (!box.scope && data.years.length === 1) });
+  }
+  const read = (file, merge) => file && task('檢查備份…', async () => {
+    if (file.size > 64e6) throw new Error('檔案太大，請確認選對檔案。');
+    let box;
+    try { box = JSON.parse(await file.text()); } catch { throw new Error('這不是有效的 JSON 備份檔。現有資料未變更。'); }
+    if (box?.format === LOCKED) return setLocked({ box, merge });
+    use(box, merge);
+  });
+  const picker = (ref, merge) => html`<input ref=${ref} type="file" accept=".json,application/json" hidden onChange=${(e) => { const f = e.target.files[0]; e.target.value = ''; read(f, merge); }} />`;
+  const openLocked = (e) => { e.preventDefault(); const pw = e.currentTarget.form.elements.pw.value; task('解鎖備份…', async () => use(await unlock(locked.box, pw), locked.merge)); };
+  if (locked) return html`<form novalidate>
+    <label class="field">單機版備份密碼<input type="password" name="pw" required autocomplete="off" /></label>
+    <div class="buttons"><button type="button" onClick=${() => { setLocked(null); setMsg(''); }}>取消解鎖</button><button type="submit" class="primary" disabled=${!!busy} onClick=${openLocked}>解鎖備份</button></div>
+  </form>`;
+  return html`<div class="cols"><section>
+    <h4>合併匯入</h4>
+    <p>可匯入這個工具或原「特教服務紀錄站」下載的 JSON 備份。選擇檔案後會先讓您核對，同一筆紀錄有差異時，可逐筆選擇保留或覆蓋。</p>
+    <button type="button" class="primary" disabled=${!!busy} onClick=${() => mergeFile.current.click()}><${Icon} n="upload" />合併匯入 JSON</button>${picker(mergeFile, true)}
+    <h4>手動備份</h4>
+    <small>包含所選範圍內所有紀錄、手動順序及回收桶，與首頁的個案篩選無關。JSON 檔未加密，請妥善保管。</small>
+    <div class="line wrapLine">
+      <${YearPicker} db=${db} label="備份範圍" value=${scope} onPick=${(v) => { setScope(v); setSaved(''); }} all />
+      ${store.kind === 'folder' && !scope && html`<${YearPicker} db=${db} label="存到" value=${target} onPick=${(v) => { setTarget(v); setSaved(''); }} />`}
+    </div>
+    <div class="line wrapLine">
+      <button type="button" class="primary" disabled=${!!busy} onClick=${() => download(name(), json(), 'application/json')}><${Icon} n="download" />下載 JSON</button>
+      ${store.kind === 'folder' && html`<button type="button" disabled=${!!busy} onClick=${() => task('寫入資料夾…', async () => setSaved(await store.put(scope || target, MANUAL_DIR, name(), json())))}>備份到資料夾</button>`}
+      <button type="button" disabled=${!!busy} onClick=${() => restoreFile.current.click()}><${Icon} n="reload" s=${1.1} />從檔案還原</button>${picker(restoreFile, false)}
+    </div>
+    ${saved && html`<p class="good" role="status">已存到：${saved}</p>`}
+    </section><section>
+    <h4>自動備份</h4>
+    <small>每次存檔都會自動備份，依學年度分開保存。可在檢視範圍後再決定是否還原。</small>
+    <div class="line wrapLine">
+      <${Select} label="自動備份學年度" value=${autoYear} onPick=${(v) => { setAutoYear(+v); setList(null); }}>${autoYears.map((y) => html`<option key=${y} value=${y}>${y} 學年度</option>`)}<//>
+      <button type="button" class="soft" disabled=${!!busy} onClick=${() => task('查詢備份…', async () => setList(await store.backups(autoYear)))}>查詢備份</button>
+    </div>
+    ${list && (list.length ? html`<div class="versionList">${list.map((f) => html`<div class="bin" key=${f.name}><div>${f.name}<small>${showTime(f.at)}</small></div><button type="button" disabled=${!!busy} onClick=${() => task('讀取備份…', async () => open('restore', { src: checkDb(await store.readBackup(autoYear, f.name)), single: true }))}>檢視還原範圍</button></div>`)}</div>` : html`<p>這個學年度尚無可用備份。</p>`)}
+    <h4>回收桶 · 保留 ${CONFIG.trashDays} 天</h4>
+    <small>還原時會補回原學年度，已存在的紀錄會保留。</small>
+    ${db.trash.length ? db.trash.map((t) => html`<div class="bin" key=${t.id}><div>${t.year} 學年度　${t.group ? '整學年 · ' + t.rows.length + ' 筆' : slash(t.rows[0].date) + ' · ' + peopleText(t.rows[0], '', 'name').replaceAll('\n', '、') + ' · ' + kindsText(t.rows[0]).replaceAll('\n', '、')}<small>可還原至 ${showTime(t.at + CONFIG.trashDays * DAY)}</small></div><button type="button" disabled=${!ready} onClick=${() => onUnbin(t)}>還原</button></div>`) : html`<p>目前沒有已刪除的項目。</p>`}
+  </section></div>`;
+}
+function RestorePanel({ db, busy, ready, src, single, commit, open, setMsg, onDone }) {
+  const [typed, setTyped] = useState('');
+  function go() {
+    let next;
+    try { next = restoreDb(db, src, single); } catch (e) { return setMsg('無法還原，請檢查備份內容。' + (e.message || '')); }
+    commit(next, { mode: 'restore', done: () => onDone(src.years[0]) });
+  }
+  return html`
+    <p>備份含 ${src.years.join('、')} 學年度，共 ${src.rows.length} 筆，回收桶 ${src.trash.length} 項。</p>
+    <p class="error">${single ? '只會取代 ' + src.years[0] + ' 學年度的紀錄和回收桶，其他學年度保留。' : '將取代所有學年度的 ' + db.rows.length + ' 筆紀錄及回收桶。'}儲存前會建立安全備份。請輸入「還原」確認。</p>
+    <button type="button" onClick=${() => download('特教服務紀錄站_還原前_' + stamp() + '.json', backupJson(db, 'all'), 'application/json')}><${Icon} n="download" s=${1.1} />下載目前完整資料</button>
+    <p><input aria-label="確認還原" placeholder="還原" value=${typed} onInput=${(e) => setTyped(e.target.value)} /></p>
+    <div class="buttons"><button type="button" disabled=${!!busy} onClick=${() => open('backup')}>取消</button><button type="button" class="danger" disabled=${!ready || typed.trim() !== '還原'} onClick=${go}>取代並還原</button></div>`;
+}
+
+/* ---- 使用說明 ---- */
+const HELP = [
+  ['紀錄存在哪裡', '選了資料夾，紀錄就只存在那個資料夾；選「這台電腦的瀏覽器」，紀錄就只在這台電腦。這個工具不會把紀錄傳到任何網站。'],
+  ['每次開啟', '按「開啟資料夾」，瀏覽器詢問時選「允許」。用網址開啟時，如果電腦只有您在用，可以選「每次造訪時允許」，以後就會直接打開紀錄。'],
+  ['更換存放位置', '按右上角的「存放位置」，再按「更換存放位置」，就能改放到任何資料夾。紀錄檔、備份和匯出檔案會一起搬過去，逐一核對後才刪除原位置的檔案。其他電腦下次開啟時，要重新選一次新的資料夾。'],
+  ['換電腦使用', '把資料夾放在 Google 雲端硬碟裡。到另一台電腦時，先等雲端硬碟同步完成，再用 Chrome 或 Edge 開啟這個工具，選同一個資料夾。請不要兩台電腦同時編輯。'],
+  ['個資與報表', '優先使用個案代碼。多人共用的紀錄，請勿在歷程中寫入個別姓名，匯出前請再次檢查內容。定時服務的次數包含排定的未來時段，送出正式報表前，請核對實際執行情況。'],
+  ['備份', '每次存檔都會自動備份，另外保留最近 ' + CONFIG.dailyBackups + ' 個編輯日的「修改前備份」。刪除的紀錄會在回收桶保留 ' + CONFIG.trashDays + ' 天。'],
+  ['假日資料', '內建 2017～2027 年的國定假日與補假，來自行政院人事行政總處「政府行政機關辦公日曆表」。之後的年度會自動從公開的臺灣日曆資料下載，下載時不會送出任何紀錄；也可以在「管理學年度 → 排除日期」匯入官方 CSV。'],
+  ['關於', '欄位與操作流程參考原「特教服務紀錄站」（sped-services-tp.web.app），程式重新撰寫，兩邊的 JSON 備份可以互相匯入。'],
+];
+const HelpDialog = ({ onClose }) => html`<${Dialog} wide title="使用說明" onClose=${onClose}>
+  <div class="cols">${HELP.map(([title, text]) => html`<section key=${title}><h4>${title}</h4><p>${text}</p></section>`)}</div>
+<//>`;
+
+/* ==========================================================================
+   開始畫面與啟動
+   ========================================================================== */
+const onWeb = location.protocol.startsWith('http');        // 用網址開啟時，瀏覽器才有「每次造訪時允許」可以選
+function Gate({ saved, localCount, busy, hint, error, onOpen, onPick, onLocal }) {
+  const [help, setHelp] = useState(false);
+  return html`<main class="access">
+    <section class="accessCard">
+      <div class="accessIntro">
+        <i><${Icon} n="bookCheck" s=${2} /></i>
+        <h1>${CONFIG.siteName}</h1>
+        <p>${CONFIG.slogan}</p>
+        <div class="feature"><${Icon} n="calendar" s=${1.4} />管理單次與定時服務</div>
+        <div class="feature"><${Icon} n="clipboardCheck" s=${1.4} />統計服務時間，匯出 Excel 或 PDF</div>
+      </div>
+      <div class="accessPanel">
+        <h2>${saved ? '繼續上次的紀錄' : '選擇存放位置'}</h2>
+        <p>紀錄與備份只會存在您選的地方，不會傳到任何網站。</p>
+        ${saved && html`<button type="button" class="big primary" disabled=${!!busy} onClick=${onOpen}><${Icon} n="folder" s=${1.4} />開啟資料夾「${saved.name}」</button>`}
+        ${canPickFolder && html`<button type="button" class=${'big' + (saved ? '' : ' primary')} disabled=${!!busy} onClick=${onPick}><${Icon} n="folder" s=${1.4} />${saved ? '選擇其他資料夾' : '選擇資料夾（建議選雲端硬碟裡的）'}</button>`}
+        <button type="button" class="big" disabled=${!!busy} onClick=${onLocal}><${Icon} n="monitor" s=${1.4} />${localCount ? '開啟這台電腦裡的紀錄（' + localCount + ' 筆）' : '先存在這台電腦試用'}</button>
+        ${(busy || hint) && html`<p role="status">${busy || hint}</p>`}
+        ${error && html`<p role="alert" class="error">${error}</p>`}
+        <div class="scope"><${Icon} n="shield" s=${1.3} /><span>${!canPickFolder ? '這個瀏覽器不能直接存到資料夾。要存進雲端硬碟，請改用電腦版的 Chrome 或 Edge。'
+          : saved && onWeb ? '瀏覽器詢問時請選允許。如果這台電腦只有您在用，可以選「每次造訪時允許」，以後就會直接打開紀錄。'
+          : '選 Google 雲端硬碟裡的資料夾，換電腦也能接著用。瀏覽器詢問是否允許編輯檔案時，請選「允許」。'}</span></div>
+        <div class="links"><button type="button" class="link" onClick=${() => setHelp(true)}>使用說明</button></div>
+      </div>
+    </section>
+    ${help && html`<${HelpDialog} onClose=${() => setHelp(false)} />`}
+  </main>`;
+}
+
+/* ---- 選好資料夾之後，決定紀錄怎麼放 ---- */
+function PlaceDialog({ seen, from, box, busy, error, onGo, onClose }) {
+  const { picked, here, empty, isNow, found } = seen;
+  const others = found.filter((f) => !f.now), moving = from?.kind === 'folder', nowInside = found.find((f) => f.now && !isNow);
+  const [how, setHow] = useState(others.length ? 0 : isNow || !(empty || nowInside) ? 'new' : 'direct');
+  const [name, setName] = useState(CONFIG.siteName);
+  const old = typeof how === 'number' && others[how];
+  const count = box?.data.rows.length;                    // 這台電腦的瀏覽器裡，還沒搬到資料夾的紀錄
+  const lead = isNow ? '「' + picked.name + '」是目前的存放位置，可以改放到裡面的資料夾。'
+    : here ? '「' + picked.name + '」裡已經有紀錄檔。'
+    : '您選了「' + picked.name + '」' + (nowInside ? '，目前的紀錄在「' + nowInside.name + '」' : others.length ? '，裡面已經有紀錄檔' : '') + '。請選擇紀錄要怎麼放：';
+  const target = old ? old.name : how === 'direct' ? picked.name : picked.name + '／' + name.trim();
+  const way = (value, text, more) => html`<label class="way" key=${value}><input type="radio" name="how" checked=${how === value} disabled=${!!busy} onChange=${() => setHow(value)} /><span>${text}${more && html`<small>${more}</small>`}</span></label>`;
+  return html`<${Dialog} title=${from ? '更換存放位置' : '選擇存放位置'} busy=${busy} onClose=${onClose}>
+    <p>${lead}</p>
+    ${others.map((f, i) => way(i, '使用「' + f.name + '」裡已有的紀錄', f.info))}
+    ${(!here || isNow) && html`${way('new', '在「' + picked.name + '」裡建立資料夾')}
+      ${how === 'new' && html`<input class="folderName" aria-label="資料夾名稱" maxlength="80" value=${name} disabled=${!!busy} onInput=${(e) => setName(e.target.value)} />`}`}
+    ${!here && way('direct', '直接放在「' + picked.name + '」裡')}
+    <p class="where"><${Icon} n="folder" s=${1.4} />${old ? '會使用' : '會放在'}：${target}</p>
+    <p>${old ? (moving ? '會改用這份紀錄。目前的紀錄會留在原位置，不會合併。' : from ? '開啟後會先讓您核對，再把這台電腦裡的紀錄併進去。' : '會開啟這份紀錄。')
+      : moving ? '紀錄檔、各學年度的備份和匯出檔案會一起搬過去，逐一核對後才刪除原位置的檔案。資料夾裡的其他檔案不會動到。'
+      : (from ? (count ? '這台電腦裡的 ' + count + ' 筆紀錄' : '這台電腦裡的設定') + '會一起搬過去。' : '會在這裡建立新的紀錄檔。') + '如果您在別台電腦已經用過，請先取消，等雲端硬碟同步完成後再選一次。'}</p>
+    ${error && html`<p class="error" role="alert">${error}</p>`}
+    <div class="buttons"><button type="button" disabled=${!!busy} onClick=${onClose}>取消</button><button type="button" class="primary" disabled=${!!busy} onClick=${() => onGo(old || (how === 'new' ? name.trim() : null))}>${old ? '使用這份紀錄' : from ? '搬到這裡' : '建立'}</button></div>
+  <//>`;
+}
+
+const localStore = () => new Store('browser', '這台電腦的瀏覽器', browserDisk);
+async function localBox() { try { return await localStore().readFile(); } catch { return null; } }
+
+function App() {
+  const [phase, setPhase] = useState('boot');
+  const [saved, setSaved] = useState(null);             // 上次用的資料夾：{ handle, name, made }
+  const [localCount, setLocalCount] = useState(0);
+  const [session, setSession] = useState(null);
+  const [placing, setPlacing] = useState(null);         // 正在決定存放位置：{ picked, seen, from, box }
+  const [busy, setBusy] = useState(''), [error, setError] = useState(''), [hint, setHint] = useState('');
+  useLeaveWarning(!!placing && !!busy);
+
+  async function remember(store) {
+    if (store.kind === 'folder') { const f = { handle: store.disk.root, name: store.name, made: store.made }; await setMeta('folder', f); await setMeta('mode', 'folder'); setSaved(f); }
+    if (store.kind === 'browser') { await setMeta('mode', 'browser'); navigator.storage?.persist?.().catch(() => {}); }
+  }
+  const show = (store, first, more) => { setSession({ store, first, key: crypto.randomUUID(), ...more }); setPlacing(null); setPhase('ready'); };
+  async function enter(store, options, more) {
+    setBusy('讀取紀錄…'); setError(''); setHint('');
+    try {
+      const first = await store.load(options);
+      await remember(store);
+      show(store, first, more);
+    } catch (e) { setError(friendly(e)); setPhase((p) => (p === 'ready' ? p : 'gate')); } finally { setBusy(''); }
+  }
+  const reopen = (f) => enter(folderStore(f.handle, f.name, f.made));
+
+  // 選資料夾，再決定紀錄怎麼放。已經有紀錄時會一起搬過去
+  async function pick() {
+    setError(''); setHint('');
+    let picked;
+    try { picked = await window.showDirectoryPicker({ id: 'sped-services', mode: 'readwrite' }); } catch (e) {
+      if (e.name !== 'AbortError') setError(friendly(e));
+      else setHint('沒有選到資料夾。如果瀏覽器詢問是否允許編輯檔案，請選「允許」。');        // 按取消和按不允許，瀏覽器給的訊息相同
+      return;
+    }
+    setPlacing({ picked });
+    try {
+      const now = session?.store, inFolder = now?.kind === 'folder';
+      const box = inFolder ? null : await localBox();
+      const from = now || (hasRows(box) ? localStore() : null);
+      const seen = await lookInto(picked, now);
+      if (!inFolder && seen.found.length === 1) { await openFound(seen.found[0], box); return setPlacing(null); }
+      setPlacing({ picked, seen, from, box });
+    } catch (e) { setPlacing(null); setError(friendly(e)); }
+  }
+  const hasRows = (box) => !!box && box.data.rows.length + box.data.trash.length > 0;
+  const openFound = (f, box) => enter(folderStore(f.dir, f.name), {}, hasRows(box) ? { mergeFrom: box.data } : {});      // 這台電腦裡還有紀錄時，開啟後先核對再併入
+  // way：已有的紀錄 { dir, name }，或新資料夾的名稱，或 null（直接放在選的資料夾裡）
+  async function put(way) {
+    const { picked, from, box } = placing;
+    if (way?.dir) return openFound(way, box);
+    setBusy('準備資料夾…'); setError('');
+    try {
+      const to = await preparePlace(picked, way, from);
+      if (!from) return await enter(to, { create: true });
+      const done = await moveStore(from, to, setBusy, () => remember(to));
+      if (from.kind === 'browser') setLocalCount(0);
+      const rest = done.left.length ? '原位置有 ' + done.left.length + ' 個檔案無法刪除，請自行刪除：' + done.left.slice(0, 5).join('、') + (done.left.length > 5 ? '…' : '') + '。' : done.kept ? '原位置的資料夾「' + from.name + '」還留著，裡面可能有其他檔案，確認不需要後可以自行刪除。' : '';
+      show(to, done.first, { info: '已搬到「' + to.name + '」，共 ' + done.count + ' 個檔案。', warning: rest });
+    } catch (e) { setError((from ? '沒有搬移' + (e instanceof MissingFile ? '。' : '，紀錄仍在原位置。') : '') + friendly(e)); } finally { setBusy(''); }
+  }
+  async function clearLocal() { await Local.clear('files').catch(() => {}); setLocalCount(0); }
+  async function leave() {
+    if (session.store.kind === 'folder') { await delMeta('folder'); setSaved(null); }
+    await delMeta('mode');
+    setLocalCount((await localBox())?.data.rows.length || 0);
+    setSession(null); setError(''); setHint(''); setPhase('gate');
+  }
+
+  useEffect(() => {
+    (async () => {
+      try { await Local.open(); } catch { return enter(new Store('memory', '預覽', memoryDisk()), { create: true }); }
+      const [mode, folder, box] = await Promise.all([getMeta('mode'), getMeta('folder'), localBox()]);
+      setLocalCount(box?.data.rows.length || 0);
+      if (folder?.handle) setSaved(folder);
+      if (mode === 'browser') return enter(localStore(), { create: true });
+      if (mode === 'folder' && folder?.handle && await folder.handle.queryPermission?.({ mode: 'readwrite' }) === 'granted') return reopen(folder);
+      setPhase('gate');
+    })().catch((e) => { setError(friendly(e)); setPhase('gate'); });
+  }, []);
+
+  return html`
+    ${phase === 'boot' && html`<p class="boot">${CONFIG.siteName}載入中…</p>`}
+    ${phase === 'gate' && html`<${Gate} saved=${saved} localCount=${localCount} busy=${busy} hint=${hint} error=${placing ? '' : error} onOpen=${() => reopen(saved)} onPick=${pick} onLocal=${() => enter(localStore(), { create: true })} />`}
+    ${phase === 'ready' && html`<${Main} key=${session.key} session=${session} onPickFolder=${pick} onLeave=${leave} onLocalMerged=${clearLocal} />`}
+    ${placing && !placing.seen && html`<${Dialog} key="look" title="查看資料夾" busy=${busy || '正在查看「' + placing.picked.name + '」裡有沒有紀錄檔…'} />`}
+    ${placing?.seen && html`<${PlaceDialog} key="place" seen=${placing.seen} from=${placing.from} box=${placing.box} busy=${busy} error=${error} onGo=${put} onClose=${() => { setPlacing(null); setError(''); }} />`}
+    ${phase === 'ready' && (error || hint) && !placing && html`<p class=${'toast' + (error ? ' error' : '')} role="alert">${error || hint}<button type="button" class="plain" aria-label="關閉訊息" onClick=${() => { setError(''); setHint(''); }}><${Icon} n="x" /></button></p>`}
+    <${AskHost} />`;
+}
+
+const root = document.getElementById('root');
+root.textContent = '';
+render(html`<${App} />`, root);
+
+})();
+</script>
+</body>
+</html>
