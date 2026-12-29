@@ -1116,6 +1116,7 @@ class Store {
   }
 
   // mode：normal 一般存檔；其他（還原、合併、排除日期設定、刪除學年度）會多留一份安全備份
+  // 回傳要提醒使用者的話；沒有就是空字串
   save(next, mode, step) {
     return this.lock(async () => {
       step('1/4　核對最新版本…');
@@ -1125,7 +1126,7 @@ class Store {
       if (box.rev !== this.rev) throw new NewerVersion();
       const now = box.data;
       const years = new Set([...now.years, ...next.years, ...now.trash.map((t) => t.year), ...next.trash.map((t) => t.year)]);
-      const day = today();
+      const day = today(), later = [];
       for (const year of years) {
         const before = onlyYear(now, year), after = onlyYear(next, year);
         if (now.years.includes(year) === next.years.includes(year) && JSON.stringify(before) === JSON.stringify(after)) continue;
@@ -1135,13 +1136,17 @@ class Store {
         const daily = head + day + '_修改前備份.json';
         if (hadData && !await this.disk.has([...dir, daily])) await this.disk.write([...dir, daily], backupJson(before, 'year'));
         if (hadData && mode !== 'normal') await this.disk.write([...dir, head + stamp() + '_安全備份.json'], backupJson(before, 'year'));
-        await this.disk.write([...dir, head + '最新服務紀錄備份.json'], backupJson(after, 'year'));
+        const latest = () => this.disk.write([...dir, head + '最新服務紀錄備份.json'], backupJson(after, 'year'));
+        if (this.kind === 'google') later.push(latest); else await latest();         // 雲端硬碟上傳一次要等兩秒左右，所以和紀錄檔一起傳
         const old = (await this.disk.list(dir)).map((f) => f.name).filter((n) => /_\d{4}-\d\d-\d\d_修改前備份\.json$/.test(n)).sort().reverse().slice(CONFIG.dailyBackups);
         for (const name of old) await this.disk.remove([...dir, name]).catch(() => {});
       }
       step('3/4　寫入紀錄…');
-      await this.writeFile(next);
+      const [main, ...copies] = await Promise.allSettled([this.writeFile(next), ...later.map((go) => go())]);
+      if (main.status === 'rejected') throw main.reason;
       step('4/4　完成核對');
+      const missed = copies.find((c) => c.status === 'rejected');
+      return missed ? '紀錄已存檔，但自動備份沒有更新，下次存檔時會再更新。原因：' + missed.reason.message : '';
     });
   }
 
@@ -1544,35 +1549,46 @@ const driveDisk = (place) => {
   });
   const isMain = (path) => path.length === 1 && path[0] === DB_FILE;
   const find = async (path) => (isMain(path) && place.db ? { id: place.db } : (await look(path.slice(0, -1)))?.files.get(path.at(-1)));
-  let version = '';                                         // 讀到的紀錄檔是哪一版，寫入前再核對一次
+  let version = '', checked = -Infinity;                    // 紀錄檔是哪一版、什麼時候核對的
+  let held = null;                                          // 上次讀寫的紀錄檔：{ id, sum, text }。Google 的檢查碼沒變，就不必重新下載
 
   return {
     place, lanes: 4,
     ready: () => Google.fresh(),
-    forget() { seen = new Map(); making = new Map(); },
+    forget() { seen = new Map(); making = new Map(); held = null; },
     async file(path) { const f = await find(path); return f ? driveDownload(f.id).catch((e) => { if (isMissing(e)) return null; throw e; }) : null; },
     async has(path) { return !!await find(path); },
     async read(path) {
       const f = await find(path);
       if (!f) return null;
+      const main = isMain(path), same = main && held?.id === f.id ? held : null;
+      let at;
       try {
-        const [info, blob] = await Promise.all([driveGet(f.id), driveDownload(f.id)]);
+        const [info, early] = await Promise.all([driveGet(f.id).then((i) => { at = performance.now(); return i; }), !same && driveDownload(f.id)]);
         if (info.trashed) return null;                      // 丟進垃圾桶的檔案還讀得到，要當作不在
-        if (isMain(path)) { place.db = f.id; version = info.modifiedTime; }
-        return { text: await blob.text(), at: Date.parse(info.modifiedTime) };
+        const fits = same && info.sha256Checksum === same.sum, blob = fits ? null : early || await driveDownload(f.id);
+        const text = fits ? same.text : await blob.text();
+        if (main) {
+          place.db = f.id; version = info.modifiedTime; checked = at;
+          if (!fits) held = { id: f.id, sum: await sha256(blob), text };
+        }
+        return { text, at: Date.parse(info.modifiedTime) };
       } catch (e) { if (isMissing(e)) return null; throw e; }
     },
     // 回傳 true：Google 算出的檢查碼和送出的內容相同，不必再讀回來核對
     async write(path, data) {
+      const main = isMain(path), sameVersion = performance.now() - checked < 1000;
+      if (!main) checked = -Infinity;                       // 先寫了別的檔案，或隔太久，寫入紀錄檔之前就要再核對一次版本
       const name = path.at(-1), type = { json: 'application/json', xlsx: XLSX_TYPE, pdf: 'application/pdf' }[name.split('.').at(-1).toLowerCase()];
       const blob = new Blob([data], { type: type || data.type || 'application/octet-stream' });
-      const main = isMain(path), here = await make(path.slice(0, -1)), old = await find(path);
+      const here = await make(path.slice(0, -1)), old = await find(path);
       const saved = /"saved":"([^"]+)"/.exec(await blob.slice(0, 300).text())?.[1];
-      if (main && old && version && (await driveGet(old.id)).modifiedTime !== version) throw new NewerVersion();
+      if (main && old && version && !sameVersion && (await driveGet(old.id)).modifiedTime !== version) throw new NewerVersion();
       const f = await driveUpload(old?.id, { name, parents: [here.id], appProperties: { ...(saved && { saved }), ...(main && { role: 'database', place: shortNote(place.name) }) } }, blob);
       here.files.set(name, f);
-      if (main) { place.db = f.id; version = f.modifiedTime; }
-      return !!f.sha256Checksum && f.sha256Checksum === await sha256(blob);
+      const sum = await sha256(blob), sure = f.sha256Checksum === sum;
+      if (main) { place.db = f.id; version = f.modifiedTime; held = sure ? { id: f.id, sum, text: await blob.text() } : null; }
+      return sure;
     },
     async list(dir) {
       return [...(await look(dir))?.files.values() || []].map((f) => ({ name: f.name, at: Date.parse(f.appProperties?.saved || f.modifiedTime), sure: !!f.appProperties?.saved }));
@@ -1610,9 +1626,12 @@ async function lookInDrive(picked, now) {
   const all = await driveList("appProperties has { key='role' and value='database' }");
   const live = all.filter((f) => !f.trashed), current = now?.kind === 'google' ? now.disk.place : null;
   const found = await Promise.all(live.map(async (f) => {
-    const id = f.parents?.[0] || '', folder = id && await driveGet(id).catch((e) => { if (e.status === 404 || e.status === 403) return null; throw e; });
-    const place = { db: f.id, id, name: folder?.name || f.appProperties.place || CONFIG.siteName, made: folder?.appProperties?.role === 'folder', link: folder?.webViewLink || '' };
-    return { place, up: folder?.parents?.[0], name: place.name, at: Date.parse(f.appProperties.saved || f.modifiedTime), now: current?.db === f.id };
+    const get = (id) => id && driveGet(id).catch((e) => { if (e.status === 404 || e.status === 403) return null; throw e; });
+    const id = f.parents?.[0] || '', folder = await get(id), up = folder?.parents?.[0];
+    const above = await get(up);                            // 上一層如果是使用者選過的資料夾，也讀得到名稱，一起顯示比較好分辨
+    const name = folder ? (above ? above.name + '／' : '') + folder.name : f.appProperties.place || CONFIG.siteName;
+    const place = { db: f.id, id, name, made: folder?.appProperties?.role === 'folder', link: folder?.webViewLink || '' };
+    return { place, up, folder: folder?.name, name, at: Date.parse(f.appProperties.saved || f.modifiedTime), now: current?.db === f.id };
   }));
   if (found.length > 1 || now) await Promise.all(found.map(async (f) => {
     try { const box = await driveStore({ ...f.place }).readFile(); f.info = box.data.rows.length + ' 筆，最後存檔 ' + showTime(f.at); } catch (e) { if (e instanceof SignInStopped) throw e; f.info = '目前無法讀取'; }
@@ -1659,7 +1678,7 @@ async function prepareDrive({ picked, found }, name) {
   checkFolderName(name);
   if (isYearDir(name)) throw new Error('「' + name + '」是這個工具存放備份用的名稱，請換一個。');
   const full = picked ? picked.name + '／' + name : name;
-  if (found.some((f) => f.name === name && (!picked || f.up === picked.id))) throw new Error('「' + full + '」裡已經有紀錄檔，請換一個名稱或位置，或選用已有的紀錄。');
+  if (found.some((f) => f.folder === name && (!picked || f.up === picked.id))) throw new Error('「' + full + '」裡已經有紀錄檔，請換一個名稱或位置，或選用已有的紀錄。');
   const f = await driveMakeFolder(name, picked?.id);
   return Object.assign(driveStore({ db: '', id: f.id, name: full, made: true, link: f.webViewLink }), { fresh: true });
 }
@@ -2200,6 +2219,7 @@ function Main({ session, onPickFolder, onGoogle, onPickDrive, onLeave, onLocalMe
   const [unsure, setUnsure] = useState(false);       // 上次存檔沒有成功
   const [backedUp, setBackedUp] = useState(false);
   const working = useRef(false), dragging = useRef(''), [over, setOver] = useState('');
+  const noted = useRef('');                          // 上次存檔時的提醒（備份沒有更新），下次存檔成功就清掉
   const pub = usePublicCalendars(db);
   const ctx = useMemo(() => ({ settings: db.settings, calendars: { ...pub, ...HOLIDAYS, ...db.calendars }, memo: new WeakMap() }), [db, pub]);
   const ready = !busy && !stale;
@@ -2233,8 +2253,10 @@ function Main({ session, onPickFolder, onGoogle, onPickDrive, onLeave, onLocalMe
     working.current = true;
     setMsg(''); setInfo(''); setBusy('儲存中…');
     try {
-      await store.save(next, mode, setBusy);
-      setDb(next); setDlg(null); setUnsure(false); setBackedUp(true);
+      const note = await store.save(next, mode, setBusy) || '', last = noted.current;
+      noted.current = note;
+      setWarning((w) => note || (last && w === last ? '' : w));
+      setDb(next); setDlg(null); setUnsure(false); setBackedUp(!note);
       done?.();
       return '';
     } catch (e) {
